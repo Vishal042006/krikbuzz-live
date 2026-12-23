@@ -9,6 +9,8 @@ const auth = require('./auth');
 const cricket = require('./cricket');
 const ai = require('./ai');
 const { createLiveData } = require('./liveData');
+const analytics = require('./analytics');
+const { createBus } = require('./redisBus');
 
 function createApp(options = {}) {
   const store = new Store(options.dataFile !== undefined ? options.dataFile
@@ -26,9 +28,19 @@ function createApp(options = {}) {
   const matchBalls = (id) => store.data.balls.filter((b) => b.matchId === id);
   const findMatch = (id) => cricket.MATCHES.find((m) => m.id === id);
 
-  function broadcast(matchId, msg) {
+  // G1: local fan-out always; optional Redis pub/sub mirrors every event to
+  // other hub instances (REDIS_URL). Remote events deliver locally only.
+  const bus = options.bus || createBus({
+    redisUrl: options.redisUrl,
+    onMessage: (matchId, msg) => deliverLocal(matchId, msg),
+  });
+  function deliverLocal(matchId, msg) {
     const raw = JSON.stringify(msg);
     for (const c of clients) if (c.matchId === matchId && c.ws.readyState === 1) c.ws.send(raw);
+  }
+  function broadcast(matchId, msg) {
+    deliverLocal(matchId, msg);
+    bus.publish(matchId, msg);
   }
 
   // ---- seeded admin (role enforced server-side; ADMIN_EMAILS also grants admin) ----
@@ -91,6 +103,11 @@ function createApp(options = {}) {
     scorePredictionsIfOverComplete(matchId, ball);
     store.save();
     broadcast(matchId, { type: 'ball', ...ball });
+    // G2: innings just ended -> push the grounded 3-highlight summary live.
+    if (after.legalBalls >= cricket.MAX_OVERS * 6 || after.wickets >= 10) {
+      broadcast(matchId, { type: 'summary',
+        summary: analytics.inningsSummary(matchBalls(matchId), { epoch: ball.epoch, innings: ball.innings }) });
+    }
     // optional LLM polish, async and non-blocking
     ai.llmCommentary(ball).then((line) => {
       if (line) { ball.commentary = line; store.save(); broadcast(matchId, { type: 'commentary', seq: ball.seq, commentary: line }); }
@@ -221,6 +238,18 @@ function createApp(options = {}) {
     res.json({ answer });
   });
 
+  app.get('/api/matches/:id/summary', requireMatch, (req, res) => {
+    // G2 AI innings summary: 3 grounded highlights from stored balls.
+    const epoch = Number(req.query.epoch) || undefined;
+    const innings = Number(req.query.innings) || undefined;
+    res.json({ summary: analytics.inningsSummary(matchBalls(req.params.id), { epoch, innings }) });
+  });
+
+  app.get('/api/matches/:id/insights', requireMatch, (req, res) => {
+    const balls = matchBalls(req.params.id);
+    res.json({ insights: analytics.insights(balls), momentum: analytics.momentumSeries(balls) });
+  });
+
   app.post('/api/matches/:id/simulate', requireAuth, requireAdmin, requireMatch, (req, res) => {
     res.status(201).json({ ball: simulateBall(req.params.id) });
   });
@@ -257,6 +286,7 @@ function createApp(options = {}) {
   }
   return { app, server, store, simulateBall, startSimulator, leaderboard, liveData,
     startLiveData: () => liveData.start(),
-    stop: () => { if (timer) clearInterval(timer); liveData.stop(); for (const c of clients) c.ws.close(); } };
+    bus,
+    stop: () => { if (timer) clearInterval(timer); liveData.stop(); bus.close(); for (const c of clients) c.ws.close(); } };
 }
 module.exports = { createApp };

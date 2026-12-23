@@ -14,6 +14,9 @@ flowchart LR
   API --> Ask[Grounded Ask-the-match<br/>computed from stored balls]
   Live[src/liveData.js<br/>quota-guarded cache] -->|currentMatches<br/><=96/day free tier| Cric[CricketData.org / CricAPI]
   API --> Live
+  Hub -.->|optional REDIS_URL pub/sub| Redis[(Redis bus<br/>src/redisBus.js)]
+  Redis -.-> Hub2[Hub instance 2]
+  Fan -.->|PWA service worker<br/>offline last scorecard| Shell[Cached shell + API]
 ```
 
 One Node process serves REST + WebSocket + static UI: one live link, no CORS,
@@ -101,3 +104,39 @@ The same contract exists over REST: `GET /api/matches/:id/balls?since=<seq>`.
 
 The current single-instance design is the right size for the demo live link;
 each step above is additive, not a rewrite.
+
+## v5 additions (23 Dec 2026)
+
+### G2 innings summary + analytics (`src/analytics.js`)
+Pure functions over stored balls only. `inningsSummary` returns exactly 3
+highlights (score/rate, top scorer + boundaries, best bowler + biggest
+over), pushed over WS as `{type:"summary"}` the ball an innings ends and
+available on demand at `GET /api/matches/:id/summary`. `insights` adds
+target/required-rate, current partnership, last-10 ball labels and
+top scorer/bowler; `momentumSeries` is win probability after every ball.
+Win probability is a transparent logistic heuristic: innings 1 projects a
+total (rate × wicket-adjusted resources) vs par 165; innings 2 weighs
+required vs current rate, wickets and balls in hand; decided chases return
+0/1, level scores 0.5. It is explainable in the walkthrough and never
+invents input data.
+
+### G1 Redis pub/sub (`src/redisBus.js`)
+No new dependency: a minimal RESP client over `node:net`/`node:tls`
+(AUTH/SELECT/PUBLISH/SUBSCRIBE, reconnect with backoff). With `REDIS_URL`
+set, every broadcast (ball/chat/commentary/summary) is published once;
+other instances deliver to their local fans and ignore their own origin id.
+Unset or unreachable Redis => in-memory/local fan-out, feed never breaks.
+Honest status: unit-tested end-to-end against a fake RESP server
+(publish, cross-instance delivery, own-origin suppression); a hosted
+multi-instance deploy is the remaining verification step.
+
+### Bonus: PWA, notifications, voice
+`manifest.json` + SVG icons make it installable; `sw.js` caches the shell
+cache-first and API reads network-first with the last scorecard as offline
+fallback (writes/WS never cached); the client also restores the last
+scorecard from localStorage instantly. Wicket alerts use the Web
+Notifications API behind an explicit opt-in (client-side; VAPID server
+push is the next step). Voice Ask uses Web Speech recognition +
+speechSynthesis with typed fallback where unsupported. Premium UI is
+dependency-free CSS (glassmorphism, gradient hero, ball chips, tabs,
+canvas momentum chart) so it works offline and on any phone.

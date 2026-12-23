@@ -4,7 +4,7 @@ A real-time cricket match centre with AI — **real fixtures from the
 CricketData.org (CricAPI) live API** plus a clearly-labelled **demo simulator
 match** for ball-by-ball WebSocket play, over predictions with leaderboard,
 moderated fan chat, and grounded "Ask the match". Built for India AI Open
-Round 2 (Full Stack Developer · Build). Version 2.0.0.
+Round 2 (Full Stack Developer · Build). Version 3.0.0 (v5 premium UI).
 
 One Node service serves the API, the WebSocket hub and the mobile-first web UI,
 so a single live link covers everything.
@@ -67,6 +67,8 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 | `POST /api/matches/:id/chat` `{text}` | realtime via WS, 5 msgs/10s rate limit, moderation → HTTP 422 |
 | `POST /api/matches/:id/ask` `{question}` | `{answer}` grounded in stored data only; refuses the rest |
 | `POST /api/matches/:id/simulate` | admin only |
+| `GET /api/matches/:id/summary` | G2 innings summary: 3 grounded highlights (`?epoch=&innings=` optional); also pushed over WS as `{type:"summary"}` at innings end |
+| `GET /api/matches/:id/insights` | win probability, target/RRR, partnership, last-10, top scorer/bowler + momentum series |
 
 ## Feature status
 
@@ -78,8 +80,13 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 - ✅ M6 AI commentary per ball (async, never blocks feed) + grounded Ask-the-match
 - ✅ Real live data: CricketData.org adapter, quota-guarded cache, honest fallback, source badges in UI
 - ✅ M7 Mobile-first UI, loading/empty/error states, labels, aria-live, focus styles
-- 🟡 G1 Redis pub/sub scale-out: designed in ARCHITECTURE.md, not needed on one instance
-- ⬜ G2 AI innings summary, bonus (push/PWA/voice): not yet
+- ✅ G1 Redis pub/sub scale-out: optional `REDIS_URL` adapter (`src/redisBus.js`, minimal RESP client, no new dependency); in-memory bus when unset; tested against a fake RESP server, not yet against a hosted Redis
+- ✅ G2 AI innings summary: 3 grounded highlights at innings end (WS push) + on demand (`/summary`)
+- ✅ Bonus PWA: installable manifest + service worker (shell cache-first, API network-first with last-scorecard offline fallback)
+- ✅ Bonus wicket alerts: Web Notifications opt-in (client-side; server Web Push/VAPID is the documented next step)
+- ✅ Bonus voice Ask: Web Speech recognition + spoken answer, graceful fallback where unsupported
+- ✅ Premium UI: dark stadium glassmorphism, gradient hero scoreboard, animated LIVE pulse, ball chips (4/6/W), tabs (Live/Commentary/Predictions/Chat/Ask/Real Matches), win-probability bar, momentum canvas chart, skeleton/empty/error states, no CDN
+- ✅ Analytics: win probability, required run rate, partnership, last-10, top scorer/bowler — all computed from stored balls
 
 ## Environment
 
@@ -113,6 +120,11 @@ cold-start risk knowingly. Do not rely on keep-alive ping hacks.
   commentary grounded strictly in the stored ball record. Ask-the-match
   computes answers from stored data and refuses unanswerable questions — it
   never invents numbers.
+- 23 Dec 2026 (v5 / 3.0.0): AI-assisted premium UI (dark stadium glass,
+  tabs, hero scoreboard, ball chips, momentum chart), G2 innings summary,
+  win-probability/analytics, optional Redis pub/sub bus, PWA + offline
+  scorecard, wicket notifications, voice Ask; tests 28/28. Author reviewed
+  every module for the walkthrough.
 - 23 Dec 2026 (v2.0.0): AI-assisted upgrade adding the CricketData.org real
   live-data adapter with quota-guarded caching and graceful fallback, Gemini
   alongside Groq with number-grounding checks, source badges
@@ -125,5 +137,8 @@ cold-start risk knowingly. Do not rely on keep-alive ping hacks.
   play, predictions and chat run on the labelled demo simulator.
 - Without `CRICKET_API_KEY` there are no real fixtures — the UI says so
   instead of faking them.
-- JSON file store + single instance (see ARCHITECTURE.md for Postgres/Redis
-  scale-out); Render free tier sleeps when idle.
+- JSON file store by default; Redis bus is code-complete and fake-server
+  tested but a hosted-Redis multi-instance deploy is not yet exercised.
+  Wicket alerts are client-side Notifications, not server Web Push yet.
+  Win probability is a transparent heuristic, not a trained model.
+  Render free tier sleeps when idle.
