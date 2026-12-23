@@ -1,5 +1,6 @@
 'use strict';
-/* Krikbuzz Live v5 client: premium UI, tabs, win-probability + momentum,
+/* Krikbuzz Live v6 client: cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+   confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
 let token = localStorage.getItem('krikbuzz-token') || '';
@@ -8,6 +9,9 @@ let lastSeq = Number(localStorage.getItem('krikbuzz-seq') || 0);
 let state = null;
 let notifyOn = localStorage.getItem('krikbuzz-notify') === '1';
 const seen = new Set();
+const ballHistory = []; // current epoch, both innings, for wagon/manhattan/worm
+let displayedRuns = null;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 async function api(path, opts = {}) {
@@ -33,6 +37,8 @@ function selectTab(tab, focus) {
     t.tabIndex = on ? 0 : -1;
     $(t.getAttribute('aria-controls')).hidden = !on;
   });
+  document.querySelectorAll('#bottom-nav button').forEach((b) =>
+    b.classList.toggle('on', b.dataset.tab === tab.id));
   if (focus) tab.focus();
 }
 tabs.forEach((tab, i) => {
@@ -71,12 +77,15 @@ function renderScore(sb) {
   if (!sb.lastSeq) { $('scoreboard').innerHTML = '<p class="muted">Match starting…</p>'; return; }
   $('scoreboard').innerHTML = `
     <div class="score-team">${esc(sb.battingTeam)} · innings ${sb.innings}</div>
-    <div class="score-big">${sb.runs}<span class="wkts">/${sb.wickets}</span></div>
+    <div class="score-big" id="score-big"><span id="score-runs">${displayedRuns ?? sb.runs}</span><span class="wkts">/${sb.wickets}</span></div>
     <div class="score-meta">
       <span class="chip"><b>${sb.overs}</b> overs</span>
       <span class="chip">Run rate <b>${sb.runRate}</b></span>
       <span class="chip">Ball <b>#${sb.lastSeq}</b></span>
     </div>`;
+  countUp(sb.runs);
+  $('mini-score').textContent = `${sb.battingTeam} ${sb.runs}/${sb.wickets}`;
+  $('mini-meta').textContent = `${sb.overs} ov · RR ${sb.runRate}`;
   $('score-updated').textContent = `Updated ${new Date().toLocaleTimeString()} · reconnect-safe replay by sequence number`;
   try { localStorage.setItem('krikbuzz-scorecard', JSON.stringify(sb)); } catch {}
   const nextOver = sb.ballsInOver === 0 ? sb.currentOver : sb.currentOver + 1;
@@ -129,15 +138,15 @@ function drawMomentum(points) {
   const x = (i) => pad + (i / (points.length - 1)) * (w - pad - 12);
   const y = (p) => 10 + (1 - p) * (h - 24);
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, 'rgba(45,212,191,.45)'); grad.addColorStop(1, 'rgba(45,212,191,.02)');
+  grad.addColorStop(0, 'rgba(232,193,90,.5)'); grad.addColorStop(1, 'rgba(16,217,163,.03)');
   ctx.beginPath(); points.forEach((p, i) => i ? ctx.lineTo(x(i), y(p.winProb)) : ctx.moveTo(x(i), y(p.winProb)));
   ctx.lineTo(x(points.length - 1), h - 8); ctx.lineTo(x(0), h - 8); ctx.closePath();
   ctx.fillStyle = grad; ctx.fill();
   ctx.beginPath(); points.forEach((p, i) => i ? ctx.lineTo(x(i), y(p.winProb)) : ctx.moveTo(x(i), y(p.winProb)));
-  ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.strokeStyle = '#e8c15a'; ctx.lineWidth = 2.5; ctx.stroke();
   points.forEach((p, i) => {
     if (p.wicket) { ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(x(i), y(p.winProb), 4, 0, 7); ctx.fill(); }
-    if (p.runs === 6) { ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.arc(x(i), y(p.winProb), 3.5, 0, 7); ctx.fill(); }
+    if (p.runs === 6) { ctx.fillStyle = '#e8c15a'; ctx.beginPath(); ctx.arc(x(i), y(p.winProb), 3.5, 0, 7); ctx.fill(); }
   });
 }
 let insightsTimer = null;
@@ -166,10 +175,220 @@ function renderSummary(summary) {
     <p class="muted small">${esc(summary.source)}</p>`;
 }
 
+
+/* ---------- v6 visualisations: wagon / manhattan / worm / players / timeline ---------- */
+function countUp(target) {
+  const el = $('score-runs'); if (!el) return;
+  const from = displayedRuns ?? target;
+  displayedRuns = target;
+  if (reducedMotion || from === target) { el.textContent = target; return; }
+  $('score-big')?.classList.remove('bump'); void $('score-big')?.offsetWidth;
+  $('score-big')?.classList.add('bump');
+  const t0 = performance.now();
+  (function step(t) {
+    const k = Math.min(1, (t - t0) / 550);
+    el.textContent = Math.round(from + (target - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  })(t0);
+}
+function trackBall(ball) {
+  if (ballHistory.length && ball.epoch !== ballHistory[ballHistory.length - 1].epoch) ballHistory.length = 0;
+  if (!ballHistory.some((b) => b.seq === ball.seq)) ballHistory.push(ball);
+  ballHistory.sort((a, b) => a.seq - b.seq);
+  if (ballHistory.length > 600) ballHistory.splice(0, ballHistory.length - 600);
+  renderViz();
+}
+const curInningsBalls = () => {
+  if (!ballHistory.length) return [];
+  const last = ballHistory[ballHistory.length - 1];
+  return ballHistory.filter((b) => b.innings === last.innings);
+};
+/* Deterministic shot angle from seq so wagon wheel is stable across replays. */
+function shotAngle(ball) {
+  let h = ball.seq * 2654435761 % 360;
+  if (ball.runs === 6) h = (h % 200) - 100;            // lofted: mostly straight-ish arc
+  if (ball.runs === 4) h = 40 + (h % 260);             // boundaries spread square/behind
+  return (h - 90) * Math.PI / 180;
+}
+function renderViz() {
+  renderWagon(); renderManhattan(); renderWorm(); renderPlayers(); renderTimeline();
+}
+function renderWagon() {
+  const svg = $('wagon'); if (!svg) return;
+  const cx = 130, cy = 130, R = 118;
+  let g = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="rgba(10,90,64,.35)" stroke="rgba(232,193,90,.5)"/>
+    <circle cx="${cx}" cy="${cy}" r="${R * .62}" fill="none" stroke="rgba(255,248,225,.22)" stroke-dasharray="4 5"/>
+    <rect x="${cx - 7}" y="${cy - 26}" width="14" height="52" rx="3" fill="#c9ad6d"/>
+    ${['LONG ON','COVER','POINT','FINE LEG','MID WKT','THIRD MAN'].map((t, i) => {
+      const a = (i * 60 - 90) * Math.PI / 180;
+      return `<text x="${cx + Math.cos(a) * (R - 16)}" y="${cy + Math.sin(a) * (R - 16)}" text-anchor="middle" fill="rgba(255,248,225,.55)" font-size="8" font-weight="700">${t}</text>`;
+    }).join('')}`;
+  for (const b of curInningsBalls()) {
+    if (!b.runs && !b.wicket) continue;
+    const a = shotAngle(b);
+    const len = b.wicket ? R * .3 : R * (0.35 + b.runs * 0.105);
+    const x = cx + Math.cos(a) * len, y = cy + Math.sin(a) * len;
+    const col = b.wicket ? '#fb4d6d' : b.runs === 6 ? '#c084fc' : b.runs === 4 ? '#38bdf8' : '#10d9a3';
+    g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="${b.runs >= 4 ? 2.4 : 1.4}" opacity=".8"/>
+          <circle cx="${x}" cy="${y}" r="${b.runs >= 4 ? 4 : 2.6}" fill="${col}"/>`;
+  }
+  svg.innerHTML = g;
+}
+function oversOf(balls) {
+  const map = new Map();
+  for (const b of balls) {
+    if (!map.has(b.over)) map.set(b.over, { over: b.over, runs: 0, wickets: 0, balls: [] });
+    const o = map.get(b.over); o.runs += b.runs; o.wickets += b.wicket ? 1 : 0; o.balls.push(b);
+  }
+  return [...map.values()].sort((a, b) => a.over - b.over);
+}
+function renderManhattan() {
+  const svg = $('manhattan'); if (!svg) return;
+  const overs = oversOf(curInningsBalls());
+  const W = 340, H = 200, base = H - 26, max = Math.max(12, ...overs.map((o) => o.runs));
+  const bw = Math.min(26, (W - 30) / Math.max(overs.length, 1) - 4);
+  let g = `<line x1="8" y1="${base}" x2="${W - 8}" y2="${base}" stroke="rgba(255,248,225,.35)"/>`;
+  overs.forEach((o, i) => {
+    const h = (o.runs / max) * (base - 24);
+    const x = 14 + i * ((W - 28) / Math.max(overs.length, 1));
+    const hot = o.runs >= 12;
+    g += `<rect x="${x}" y="${base - h}" width="${bw}" height="${h}" rx="4"
+      fill="${hot ? 'url(#mgold)' : 'rgba(16,217,163,.75)'}"/>
+      <text x="${x + bw / 2}" y="${base - h - 5}" text-anchor="middle" fill="#e8c15a" font-size="10" font-weight="800">${o.runs}</text>
+      <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" fill="rgba(255,248,225,.6)" font-size="9">${o.over + 1}</text>
+      ${o.wickets ? `<circle cx="${x + bw / 2}" cy="${base + 12}" r="3.5" fill="#fb4d6d"/>` : ''}`;
+  });
+  svg.innerHTML = `<defs><linearGradient id="mgold" x1="0" y1="1" x2="0" y2="0">
+    <stop offset="0" stop-color="#b8860b"/><stop offset="1" stop-color="#ffe9a8"/></linearGradient></defs>` + g;
+}
+function renderWorm() {
+  const svg = $('worm'); if (!svg) return;
+  const W = 340, H = 150, base = H - 22;
+  const series = [1, 2].map((inn) => {
+    let cum = 0;
+    return oversOf(ballHistory.filter((b) => b.innings === inn)).map((o) => ({ over: o.over, cum: cum += o.runs }));
+  }).filter((s) => s.length);
+  const max = Math.max(60, ...series.flatMap((s) => s.map((p) => p.cum)));
+  const x = (ov) => 14 + (ov / 19) * (W - 28);
+  const y = (v) => base - (v / max) * (base - 16);
+  let g = `<line x1="8" y1="${base}" x2="${W - 8}" y2="${base}" stroke="rgba(255,248,225,.35)"/>
+    <text x="${W - 10}" y="14" text-anchor="end" fill="rgba(255,248,225,.6)" font-size="9">${max} runs</text>`;
+  series.forEach((s, si) => {
+    const col = si === 0 ? '#e8c15a' : '#10d9a3';
+    const pts = s.map((p) => `${x(p.over)},${y(p.cum)}`).join(' ');
+    g += `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${x(s[s.length - 1].over)}" cy="${y(s[s.length - 1].cum)}" r="4.5" fill="${col}"/>`;
+  });
+  svg.innerHTML = g;
+}
+function playerCards() {
+  const balls = curInningsBalls();
+  const bat = {}, bowl = {};
+  for (const b of balls) {
+    bat[b.batter] ??= { name: b.batter, runs: 0, balls: 0, form: [] };
+    if (b.legal) { bat[b.batter].balls++; bat[b.batter].form.push(b); }
+    if (!b.extra) bat[b.batter].runs += b.runs;
+    bowl[b.bowler] ??= { name: b.bowler, wickets: 0, runs: 0, balls: 0, form: [] };
+    bowl[b.bowler].wickets += b.wicket ? 1 : 0; bowl[b.bowler].runs += b.runs;
+    if (b.legal) { bowl[b.bowler].balls++; bowl[b.bowler].form.push(b); }
+  }
+  const topBat = Object.values(bat).sort((a, b) => b.runs - a.runs)[0];
+  const last = balls[balls.length - 1];
+  const curBat = last ? bat[last.batter] : null;
+  const curBowl = last ? bowl[last.bowler] : null;
+  return { topBat, curBat, curBowl };
+}
+function formDots(form) {
+  return `<div class="form-dots">${form.slice(-6).map((b) =>
+    `<i class="${b.wicket ? 'w' : b.runs === 6 ? 's' : b.runs === 4 ? 'f' : ''}">${b.wicket ? 'W' : b.runs}</i>`).join('')}</div>`;
+}
+function renderPlayers() {
+  const el = $('players'); if (!el) return;
+  const { topBat, curBat, curBowl } = playerCards();
+  if (!curBat) { el.innerHTML = '<p class="muted">Player cards load with the innings…</p>'; return; }
+  const sr = curBat.balls ? Math.round(curBat.runs / curBat.balls * 100) : 0;
+  el.innerHTML = `
+    <div class="player"><div class="role">On strike</div><div class="name">${esc(curBat.name)}</div>
+      <div class="fig">${curBat.runs}<small> (${curBat.balls}) · SR ${sr}</small></div>${formDots(curBat.form)}</div>
+    <div class="player"><div class="role">Bowling now</div><div class="name">${esc(curBowl.name)}</div>
+      <div class="fig">${curBowl.wickets}<small>/${curBowl.runs} · ${Math.floor(curBowl.balls / 6)}.${curBowl.balls % 6} ov</small></div>${formDots(curBowl.form)}</div>
+    <div class="player"><div class="role">Top scorer</div><div class="name">${esc(topBat.name)}</div>
+      <div class="fig">${topBat.runs}<small> (${topBat.balls})</small></div>${formDots(topBat.form)}</div>`;
+}
+function renderTimeline() {
+  const el = $('timeline'); if (!el) return;
+  const overs = oversOf(curInningsBalls());
+  if (!overs.length) return;
+  el.innerHTML = overs.map((o) => `<div class="over-card">
+    <div class="ov">OVER ${o.over + 1}${o.wickets ? ` · ${o.wickets}W` : ''}</div>
+    <div class="runs">${o.runs}</div>
+    <div class="balls">${o.balls.map((b) =>
+      `<i class="${b.wicket ? 'w' : b.runs === 6 ? 's' : b.runs === 4 ? 'f' : ''}">${b.wicket ? 'W' : b.extra ? 'x' : b.runs}</i>`).join('')}</div>
+  </div>`).join('');
+  el.scrollLeft = el.scrollWidth;
+}
+/* Pitch trajectory: bowler (top) -> bounce -> shot direction by runs. */
+function animateTrajectory(ball) {
+  const path = $('traj'), dot = $('traj-ball'), label = $('traj-label');
+  if (!path) return;
+  const a = shotAngle(ball);
+  const len = ball.wicket ? 26 : 34 + ball.runs * 11;
+  const ex = 100 + Math.cos(a) * len, ey = 196 + Math.sin(a) * len * 0.72;
+  const bx = 100 + (ball.seq % 17) - 8;
+  path.setAttribute('d', `M100 52 Q ${bx} 150 100 196 T ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+  label.textContent = ball.wicket ? 'WICKET!' : ball.runs === 6 ? 'SIX! into the stands' :
+    ball.runs === 4 ? 'FOUR! to the rope' : `${ball.runs} run${ball.runs === 1 ? '' : 's'}`;
+  if (reducedMotion || !path.getTotalLength) { dot.setAttribute('cx', ex); dot.setAttribute('cy', ey); return; }
+  const total = path.getTotalLength(), t0 = performance.now();
+  (function step(t) {
+    const k = Math.min(1, (t - t0) / 750);
+    const pt = path.getPointAtLength(total * (1 - Math.pow(1 - k, 2)));
+    dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
+    if (k < 1) requestAnimationFrame(step);
+  })(t0);
+  if (navigator.vibrate && (ball.runs >= 4 || ball.wicket)) navigator.vibrate(ball.wicket ? [40, 30, 40] : 25);
+}
+/* Confetti burst on six (gold/emerald) and wicket (red/gold). */
+function confettiBurst(isWicket) {
+  if (reducedMotion) return;
+  const cv = $('confetti'), ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const cols = isWicket ? ['#fb4d6d', '#e8c15a', '#fff8e1'] : ['#e8c15a', '#10d9a3', '#ffe9a8', '#c084fc'];
+  const parts = Array.from({ length: 90 }, () => ({
+    x: innerWidth / 2 + (Math.random() - .5) * innerWidth * .5, y: innerHeight * .32,
+    vx: (Math.random() - .5) * 11, vy: -Math.random() * 11 - 4,
+    s: Math.random() * 8 + 4, r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3,
+    c: cols[Math.floor(Math.random() * cols.length)],
+  }));
+  const t0 = performance.now();
+  (function frame(t) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const p of parts) {
+      p.x += p.vx; p.y += p.vy; p.vy += .32; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+    }
+    if (t - t0 < 1600) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
+  })(t0);
+}
+async function loadHistory() {
+  try {
+    const { balls } = await api('/api/matches/demo/balls?since=0');
+    const epoch = balls[balls.length - 1]?.epoch;
+    balls.filter((b) => b.epoch === epoch).slice(-300).forEach((b) => {
+      if (!ballHistory.some((x) => x.seq === b.seq)) ballHistory.push(b);
+    });
+    ballHistory.sort((a, b) => a.seq - b.seq);
+    renderViz();
+  } catch { /* live balls will build the charts */ }
+}
+
 /* ---------- feed / chat / leaderboard ---------- */
 function addBall(ball) {
   if (seen.has(ball.seq)) return;
   seen.add(ball.seq);
+  trackBall(ball);
   lastSeq = Math.max(lastSeq, ball.seq);
   localStorage.setItem('krikbuzz-seq', String(lastSeq));
   const feed = $('feed');
@@ -186,6 +405,7 @@ function addBall(ball) {
     legalBalls: Number(ball.scoreAfter.overs.split('.')[0]) * 6 + Number(ball.scoreAfter.overs.split('.')[1]),
     currentOver: Number(ball.scoreAfter.overs.split('.')[0]),
     ballsInOver: Number(ball.scoreAfter.overs.split('.')[1]) });
+  if (!ball.replay) { animateTrajectory(ball); if (ball.runs === 6 || ball.wicket) confettiBurst(ball.wicket); }
   if (ball.wicket && !ball.replay) notifyWicket(ball);
   refreshInsights();
 }
@@ -328,7 +548,31 @@ refreshRealMatches();
 setInterval(refreshRealMatches, 60000);
 api('/api/matches/demo/chat').then(({ messages }) => messages.forEach(addChat)).catch(() => {});
 refreshLeaderboard();
+loadHistory();
 connect();
+/* v6 chrome: theme, bottom nav, swipe tabs, sticky mini scorebar */
+$('theme-btn').addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('krikbuzz-theme', next); } catch {}
+  $('theme-btn').textContent = next === 'light' ? '☾' : '☀';
+});
+if (document.documentElement.dataset.theme === 'light') $('theme-btn').textContent = '☾';
+document.querySelectorAll('#bottom-nav button').forEach((b) =>
+  b.addEventListener('click', () => { selectTab($(b.dataset.tab)); window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); }));
+let touchX = null;
+$('swipe-zone').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+$('swipe-zone').addEventListener('touchend', (e) => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if (Math.abs(dx) < 70) return;
+  const i = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+  const next = dx < 0 ? Math.min(tabs.length - 1, i + 1) : Math.max(0, i - 1);
+  if (next !== i) selectTab(tabs[next]);
+}, { passive: true });
+addEventListener('scroll', () => {
+  $('mini-bar').classList.toggle('show', scrollY > 340);
+}, { passive: true });
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => { /* PWA is progressive enhancement */ });
 }

@@ -142,3 +142,5 @@ cold-start risk knowingly. Do not rely on keep-alive ping hacks.
   Wicket alerts are client-side Notifications, not server Web Push yet.
   Win probability is a transparent heuristic, not a trained model.
   Render free tier sleeps when idle.
+
+- v6 (23 Dec 2026): cinematic night-stadium UI — aurora background, wagon wheel, Manhattan + worm charts, pitch ball-trajectory, confetti on six/wicket, count-up score, player form cards, over timeline, bottom nav + swipe tabs, sticky mini scorebar, light theme option. Frontend only; contract unchanged.
