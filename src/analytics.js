@@ -77,8 +77,10 @@ function momentumSeries(balls) {
   for (let i = Math.max(0, start); i < balls.length; i++) {
     const upto = balls.slice(0, i + 1);
     const wp = winProbability(upto);
+    const prev = points.length ? points[points.length - 1].winProb : 0.5;
     points.push({ seq: balls[i].seq, over: balls[i].over, ballInOver: balls[i].ballInOver,
-      runs: balls[i].runs, wicket: !!balls[i].wicket, winProb: wp.batting });
+      runs: balls[i].runs, wicket: !!balls[i].wicket, winProb: wp.batting,
+      impact: +((wp.batting - prev) * 100).toFixed(1) });
   }
   return points;
 }
@@ -180,4 +182,71 @@ function inningsSummary(balls, opts = {}) {
   };
 }
 
-module.exports = { winProbability, momentumSeries, insights, inningsSummary, PAR_SCORE };
+
+/** Key moments auto-detected from stored balls (Cricbuzz highlights pattern):
+ * wickets, batter fifties/hundreds, 15+ run overs, hat-trick balls. */
+function keyMoments(balls) {
+  if (!balls.length) return [];
+  const sb = scoreboard(balls);
+  const cur = inningsBalls(balls, sb.epoch, sb.innings);
+  const moments = [];
+  const batterRuns = {}; const milestones = new Set();
+  const overRuns = {};
+  cur.forEach((b) => {
+    if (!b.extra) {
+      const before = batterRuns[b.batter] || 0;
+      batterRuns[b.batter] = before + b.runs;
+      for (const m of [50, 100]) {
+        if (before < m && batterRuns[b.batter] >= m && !milestones.has(b.batter + m)) {
+          milestones.add(b.batter + m);
+          moments.push({ seq: b.seq, over: `${b.over}.${b.ballInOver}`, type: 'milestone',
+            title: `${b.batter} reaches ${m}`, detail: `${batterRuns[b.batter]} runs`, impact: 6 });
+        }
+      }
+    }
+    overRuns[b.over] = (overRuns[b.over] || 0) + b.runs;
+    if (b.wicket) moments.push({ seq: b.seq, over: `${b.over}.${b.ballInOver}`, type: 'wicket',
+      title: `Wicket — ${b.batter} out`, detail: `${b.bowler} strikes`, impact: 9 });
+    else if (b.runs === 6) moments.push({ seq: b.seq, over: `${b.over}.${b.ballInOver}`, type: 'six',
+      title: `Six by ${b.batter}`, detail: `off ${b.bowler}`, impact: 5 });
+  });
+  Object.entries(overRuns).filter(([, r]) => r >= 15).forEach(([ov, r]) => {
+    const last = cur.filter((b) => b.over === Number(ov)).pop();
+    moments.push({ seq: last.seq, over: `${ov}.6`, type: 'big-over',
+      title: `Big over — ${r} runs`, detail: `over ${Number(ov) + 1}`, impact: 7 });
+  });
+  return moments.sort((a, b) => b.seq - a.seq).slice(0, 12);
+}
+
+/** Current batter-vs-bowler matchup from stored balls this innings. */
+function matchup(balls) {
+  if (!balls.length) return null;
+  const sb = scoreboard(balls);
+  const cur = inningsBalls(balls, sb.epoch, sb.innings);
+  const last = cur[cur.length - 1];
+  if (!last) return null;
+  const faced = cur.filter((b) => b.batter === last.batter && b.bowler === last.bowler);
+  return { batter: last.batter, bowler: last.bowler,
+    runs: faced.reduce((s, b) => s + (b.extra ? 0 : b.runs), 0),
+    balls: faced.filter(isLegal).length,
+    wickets: faced.filter((b) => b.wicket).length,
+    boundaries: faced.filter((b) => b.runs >= 4).length };
+}
+
+/** Pressure meter 0-100 for batting side: RRR gap + wickets + dot-ball rate. */
+function pressure(balls) {
+  if (!balls.length) return { score: 0, label: 'Calm', basis: 'no balls yet' };
+  const ins = insights(balls);
+  const cur = inningsBalls(balls, ins.scoreboard.epoch, ins.scoreboard.innings);
+  const legal = cur.filter(isLegal);
+  const dotRate = legal.length ? legal.filter((b) => b.runs === 0 && !b.wicket).length / legal.length : 0;
+  const wicketPressure = ins.scoreboard.wickets * 6;
+  const ratePressure = ins.requiredRate !== null && ins.requiredRate !== undefined
+    ? Math.max(0, (ins.requiredRate - ins.scoreboard.runRate)) * 12
+    : Math.max(0, (8 - ins.scoreboard.runRate)) * 6;
+  const score = Math.round(Math.min(100, Math.max(0, dotRate * 45 + wicketPressure + ratePressure)));
+  const label = score >= 75 ? 'Extreme' : score >= 55 ? 'High' : score >= 35 ? 'Building' : 'Calm';
+  return { score, label, basis: `dot balls ${Math.round(dotRate * 100)}%, ${ins.scoreboard.wickets} wickets down${ins.requiredRate ? `, RRR ${ins.requiredRate}` : ''}` };
+}
+module.exports = { winProbability, momentumSeries, insights, inningsSummary, keyMoments, matchup, pressure, PAR_SCORE };
+

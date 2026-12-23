@@ -223,3 +223,29 @@ footer{color:var(--muted);font-size:.85rem;text-align:center;padding-bottom:28px
   .hero-grid{grid-template-columns:1fr}.pitch-wrap{order:-1}#pitch{max-width:150px}
   .row button{flex:1}.row .ghost{flex:0 1 auto}.top-actions{width:100%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* v7 refinements: contrast/typography audit + new cards */
+:root{--muted:#b7cdc2} html[data-theme=light]{--muted:#33584a}
+body{line-height:1.5} .card p{max-width:68ch}
+#wp-spark{width:100%;height:64px;display:block;margin-top:8px}
+#ball-impact{margin:2px 0 0;font-weight:700;color:var(--gold)}
+.moments{list-style:none;padding:0;margin:8px 0}
+.moment{display:flex;gap:12px;align-items:center;padding:11px 13px;margin:8px 0;border-radius:15px;
+  background:var(--panel);border:1px solid rgba(212,175,55,.16);animation:fade .3s ease}
+.moment small{display:block;color:var(--muted)}
+.m-over{font-weight:900;color:var(--gold);min-width:38px;font-family:var(--num)}
+.m-impact{margin-left:auto;color:var(--gold);letter-spacing:2px;font-size:.7rem}
+.moment.wicket{border-color:rgba(251,77,109,.6)} .moment.milestone{border-color:rgba(232,193,90,.7)}
+.moment.big-over{border-color:rgba(16,217,163,.6)}
+.matchup-vs{display:flex;gap:12px;align-items:center;font-size:1.12rem;flex-wrap:wrap}
+.matchup-vs span{color:var(--gold);font-weight:900;font-size:.8rem;letter-spacing:.12em}
+.pressure{margin-top:16px}.pressure-head{display:flex;justify-content:space-between;font-weight:800}
+.pressure-bar,.poll-bar{height:14px;border-radius:999px;background:rgba(16,217,163,.25);overflow:hidden;margin:8px 0;border:1px solid var(--line)}
+#pressure-fill{height:100%;width:0;border-radius:999px;transition:width .8s cubic-bezier(.22,1,.36,1);
+  background:linear-gradient(90deg,var(--emerald),var(--gold) 60%,var(--red))}
+.poll{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+#poll-fill{height:100%;width:50%;background:linear-gradient(90deg,#ffe9a8,var(--gold));transition:width .7s}
+.poll-bar{background:linear-gradient(90deg,rgba(56,189,248,.45),rgba(56,189,248,.25))}
+.real-tools{margin:12px 0}.real-tools input{flex:1;min-width:180px}
+.filter-btn.on{border-color:var(--gold);color:var(--gold)}
+.skeleton{background:linear-gradient(100deg,rgba(20,60,48,.55) 40%,rgba(255,233,168,.45) 50%,rgba(20,60,48,.55) 60%);background-size:200% 100%}

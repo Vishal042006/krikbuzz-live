@@ -23,6 +23,7 @@
   </div>
   <div class="top-actions">
     <button id="theme-btn" class="ghost icon-btn" type="button" aria-label="Toggle light theme">☀</button>
+    <button id="share-btn" class="ghost" type="button">📸 Share scorecard</button>
     <button id="notify-btn" class="ghost" type="button" aria-pressed="false">🔔 Wicket alerts</button>
     <p id="conn" role="status"><span id="conn-dot" aria-hidden="true"></span><span id="conn-text">Connecting…</span></p>
   </div>
@@ -48,6 +49,8 @@
         <div class="winprob" aria-label="Win probability">
           <div class="winprob-labels"><span id="wp-a">Batting —</span><span id="wp-basis" class="muted small"></span><span id="wp-b">Bowling —</span></div>
           <div class="winprob-bar" role="img" aria-label="Win probability bar"><div id="wp-fill"></div><i class="wp-shine"></i></div>
+          <canvas id="wp-spark" width="520" height="64" role="img" aria-label="Win probability sparkline"></canvas>
+          <p class="muted small" id="ball-impact"></p>
         </div>
       </div>
       <figure class="pitch-wrap" aria-label="Pitch view with animated ball trajectory">
@@ -96,6 +99,26 @@
         <div class="card-head worm-head"><h2>Worm</h2><span class="badge badge-live">RACE</span></div>
         <svg id="worm" viewBox="0 0 340 150" role="img" aria-label="Worm chart, cumulative runs by over"></svg>
         <p class="legend"><i class="line inn1"></i>Innings 1 <i class="line inn2"></i>Innings 2</p>
+      </div>
+    </div>
+    <div class="viz-grid">
+      <div class="card glass">
+        <div class="card-head"><h2>Key moments</h2><span class="badge badge-ai">AUTO-DETECTED</span></div>
+        <ul id="key-moments" class="moments"><li class="muted">Moments appear as the match unfolds…</li></ul>
+      </div>
+      <div class="card glass">
+        <div class="card-head"><h2>Matchup &amp; pressure</h2><span class="badge badge-live">LIVE</span></div>
+        <div id="matchup"><p class="muted">Matchup loads…</p></div>
+        <div class="pressure"><div class="pressure-head"><span>Pressure on batting side</span><b id="pressure-label">—</b></div>
+        <div class="pressure-bar" role="img" aria-label="Pressure meter"><div id="pressure-fill"></div></div>
+        <p id="pressure-basis" class="muted small"></p></div>
+        <div class="poll">
+          <h3>Fan poll — who wins?</h3>
+          <div class="row"><button class="ghost poll-btn" data-choice="teamA">Chennai Kings</button>
+          <button class="ghost poll-btn" data-choice="teamB">Mumbai Stars</button></div>
+          <div class="poll-bar" role="img" aria-label="Fan poll results"><div id="poll-fill"></div></div>
+          <p id="poll-result" class="muted small">Vote to see fan sentiment.</p>
+        </div>
       </div>
     </div>
     <div class="card glass">
@@ -192,13 +215,20 @@
     <div class="card glass">
       <div class="card-head"><h2>Real matches</h2><span class="badge badge-live">LIVE API</span></div>
       <p id="real-status" class="muted" role="status">Checking real-match feed…</p>
+      <div class="row real-tools">
+        <label class="sr" for="real-search">Search real matches</label>
+        <input id="real-search" type="search" placeholder="Search team, series, venue…">
+        <button class="ghost filter-btn on" data-filter="all">All</button>
+        <button class="ghost filter-btn" data-filter="live">Live</button>
+        <button class="ghost filter-btn" data-filter="completed">Results</button>
+      </div>
       <div id="real-skeleton" aria-hidden="true"><div class="skeleton sk-card"></div><div class="skeleton sk-card"></div></div>
       <ul id="real-matches" class="match-list"></ul>
       <p id="real-updated" class="muted small"></p>
     </div>
   </section>
 </main>
-<footer><p>Krikbuzz Live · real fixtures via CricketData.org · demo simulator loops forever · installable PWA, offline scorecard</p></footer>
+<footer><p>Shortcuts: 1–6 switch tabs · S share scorecard · T theme</p><p>Krikbuzz Live · real fixtures via CricketData.org · demo simulator loops forever · installable PWA, offline scorecard</p></footer>
 
 <nav id="bottom-nav" aria-label="Sections">
   <button data-tab="tab-live" class="on"><span>●</span>Live</button>

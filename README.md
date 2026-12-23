@@ -4,7 +4,7 @@ A real-time cricket match centre with AI — **real fixtures from the
 CricketData.org (CricAPI) live API** plus a clearly-labelled **demo simulator
 match** for ball-by-ball WebSocket play, over predictions with leaderboard,
 moderated fan chat, and grounded "Ask the match". Built for India AI Open
-Round 2 (Full Stack Developer · Build). Version 3.0.0 (v5 premium UI).
+Round 2 (Full Stack Developer · Build). Version 5.0.0 (v7 research-refined UI).
 
 One Node service serves the API, the WebSocket hub and the mobile-first web UI,
 so a single live link covers everything.
@@ -144,3 +144,13 @@ cold-start risk knowingly. Do not rely on keep-alive ping hacks.
   Render free tier sleeps when idle.
 
 - v6 (23 Dec 2026): cinematic night-stadium UI — aurora background, wagon wheel, Manhattan + worm charts, pitch ball-trajectory, confetti on six/wicket, count-up score, player form cards, over timeline, bottom nav + swipe tabs, sticky mini scorebar, light theme option. Frontend only; contract unchanged.
+
+- v7 (23 Dec 2026): research-driven refinements from Sofascore/FotMob
+  (win-probability sparkline in hero, ball-impact rating), Cricbuzz/
+  ESPNcricinfo (auto-detected key moments: wickets/fifties/big overs,
+  batter-vs-bowler matchup), JioHotstar second-screen (fan poll without
+  leaving the match), plus pressure meter, shareable scorecard image
+  (canvas/Web Share), real-match search + Live/Results filters, keyboard
+  shortcuts (1–6/S/T), contrast/typography audit. New: `GET/POST
+  /api/matches/:id/poll`; insights now carry keyMoments/matchup/pressure
+  and per-ball impact. Tests 31/31.

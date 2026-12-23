@@ -247,7 +247,27 @@ function createApp(options = {}) {
 
   app.get('/api/matches/:id/insights', requireMatch, (req, res) => {
     const balls = matchBalls(req.params.id);
-    res.json({ insights: analytics.insights(balls), momentum: analytics.momentumSeries(balls) });
+    res.json({ insights: analytics.insights(balls), momentum: analytics.momentumSeries(balls),
+      keyMoments: analytics.keyMoments(balls), matchup: analytics.matchup(balls), pressure: analytics.pressure(balls) });
+  });
+
+  // Fan poll (JioHotstar pattern): who wins? One vote per fan, live tally.
+  app.get('/api/matches/:id/poll', requireMatch, (req, res) => {
+    const votes = (store.data.polls || []).filter((v) => v.matchId === req.params.id);
+    const tally = { teamA: votes.filter((v) => v.choice === 'teamA').length,
+      teamB: votes.filter((v) => v.choice === 'teamB').length };
+    res.json({ poll: { question: 'Who wins this match?', teams: [cricket.MATCHES[0].teamA, cricket.MATCHES[0].teamB], tally, total: votes.length } });
+  });
+  app.post('/api/matches/:id/poll', requireAuth, requireMatch, (req, res) => {
+    const { choice } = req.body || {};
+    if (!['teamA', 'teamB'].includes(choice)) return res.status(400).json({ error: 'choice teamA|teamB required' });
+    store.data.polls = store.data.polls || [];
+    const existing = store.data.polls.find((v) => v.matchId === req.params.id && v.userId === req.user.sub);
+    if (existing) existing.choice = choice;
+    else store.data.polls.push({ matchId: req.params.id, userId: req.user.sub, choice, at: new Date().toISOString() });
+    store.save();
+    broadcast(req.params.id, { type: 'poll' });
+    res.status(201).json({ ok: true, choice });
   });
 
   app.post('/api/matches/:id/simulate', requireAuth, requireAdmin, requireMatch, (req, res) => {

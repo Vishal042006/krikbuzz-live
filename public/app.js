@@ -576,3 +576,121 @@ addEventListener('scroll', () => {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => { /* PWA is progressive enhancement */ });
 }
+
+/* ---------- v7: research-driven refinements ---------- */
+let realMatchesCache = []; let realFilter = 'all';
+const origRefreshReal = refreshRealMatches;
+refreshRealMatches = async function () {
+  try { const d = await api('/api/live-matches'); realMatchesCache = d.matches || []; } catch {}
+  await origRefreshReal(); renderRealFiltered();
+};
+function renderRealFiltered() {
+  const q = ($('real-search')?.value || '').toLowerCase();
+  const list = realMatchesCache.filter((m) =>
+    (realFilter === 'all' || m.status === realFilter) &&
+    (!q || `${m.title} ${m.venue || ''} ${m.format || ''}`.toLowerCase().includes(q)));
+  if (realMatchesCache.length) $('real-matches').innerHTML = list.length ? list.map((m) => `<li>
+    <div class="match-title">${esc(m.title)} <span class="badge badge-live">${esc(m.status.toUpperCase())}</span></div>
+    ${m.score ? `<div class="match-score">${esc(m.score)}</div>` : ''}
+    <div class="match-meta">${esc([m.format, m.venue].filter(Boolean).join(' · '))}</div>
+    ${m.statusText ? `<div class="match-meta">${esc(m.statusText)}</div>` : ''}</li>`).join('')
+    : '<li class="muted">No matches match that search/filter.</li>';
+}
+$('real-search')?.addEventListener('input', renderRealFiltered);
+document.querySelectorAll('.filter-btn').forEach((b) => b.addEventListener('click', () => {
+  realFilter = b.dataset.filter;
+  document.querySelectorAll('.filter-btn').forEach((x) => x.classList.toggle('on', x === b));
+  renderRealFiltered();
+}));
+
+function drawSpark(points) {
+  const cv = $('wp-spark'); if (!cv || points.length < 2) return;
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth || 520, h = 64;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  ctx.strokeStyle = 'rgba(255,248,225,.25)'; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke(); ctx.setLineDash([]);
+  const x = i => i / (points.length - 1) * (w - 8) + 4, y = p => 6 + (1 - p) * (h - 12);
+  const grad = ctx.createLinearGradient(0,0,w,0);
+  grad.addColorStop(0,'#10d9a3'); grad.addColorStop(1,'#e8c15a');
+  ctx.beginPath(); points.forEach((p,i)=> i?ctx.lineTo(x(i),y(p.winProb)):ctx.moveTo(x(i),y(p.winProb)));
+  ctx.strokeStyle = grad; ctx.lineWidth = 2.5; ctx.stroke();
+  const last = points[points.length-1];
+  ctx.fillStyle = '#e8c15a'; ctx.beginPath(); ctx.arc(x(points.length-1), y(last.winProb), 4, 0, 7); ctx.fill();
+  $('ball-impact').textContent = last.impact !== undefined
+    ? `Last ball impact: ${last.impact > 0 ? '+' : ''}${last.impact}% win probability` : '';
+}
+function renderV7(data) {
+  drawSpark(data.momentum || []);
+  const km = data.keyMoments || [];
+  $('key-moments').innerHTML = km.length ? km.map(m => `<li class="moment ${esc(m.type)}">
+    <span class="m-over">${esc(m.over)}</span><span><b>${esc(m.title)}</b><small>${esc(m.detail)}</small></span>
+    <span class="m-impact">${'●'.repeat(Math.min(5, Math.ceil(m.impact/2)))}</span></li>`).join('')
+    : '<li class="muted">Moments appear as the match unfolds…</li>';
+  const mu = data.matchup;
+  if (mu) $('matchup').innerHTML = `<div class="matchup-vs"><b>${esc(mu.batter)}</b><span>vs</span><b>${esc(mu.bowler)}</b></div>
+    <p class="muted">${mu.runs} runs off ${mu.balls} balls · ${mu.boundaries} boundaries · ${mu.wickets} wicket${mu.wickets===1?'':'s'} in this matchup</p>`;
+  const pr = data.pressure;
+  if (pr) { $('pressure-fill').style.width = pr.score + '%';
+    $('pressure-label').textContent = `${pr.label} · ${pr.score}/100`;
+    $('pressure-basis').textContent = pr.basis; }
+}
+const origRefreshInsights = refreshInsights;
+refreshInsights = function () {
+  origRefreshInsights();
+  setTimeout(async () => { try { renderV7(await api('/api/matches/demo/insights')); } catch {} }, 300);
+};
+async function refreshPoll() {
+  try {
+    const { poll } = await api('/api/matches/demo/poll');
+    const pct = poll.total ? Math.round(poll.tally.teamA / poll.total * 100) : 50;
+    $('poll-fill').style.width = pct + '%';
+    $('poll-result').textContent = poll.total
+      ? `${poll.teams[0]} ${pct}% · ${poll.teams[1]} ${100-pct}% · ${poll.total} fan vote${poll.total===1?'':'s'}`
+      : 'No votes yet — be the first.';
+  } catch {}
+}
+document.querySelectorAll('.poll-btn').forEach((b) => b.addEventListener('click', async () => {
+  if (!token) { $('poll-result').textContent = 'Log in first (below) to vote in the fan poll.'; return; }
+  try { await api('/api/matches/demo/poll', { method:'POST', body: JSON.stringify({ choice: b.dataset.choice }) }); refreshPoll(); }
+  catch (e) { $('poll-result').textContent = e.message; }
+}));
+refreshPoll(); setInterval(refreshPoll, 15000);
+
+/* Share scorecard image (canvas download / Web Share) */
+$('share-btn')?.addEventListener('click', async () => {
+  const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+  const c = cv.getContext('2d');
+  const g = c.createLinearGradient(0,0,1080,1350);
+  g.addColorStop(0,'#020b14'); g.addColorStop(.55,'#041a12'); g.addColorStop(1,'#0a3d2c');
+  c.fillStyle = g; c.fillRect(0,0,1080,1350);
+  c.fillStyle = '#e8c15a'; c.font = '900 54px system-ui'; c.fillText('KRIKBUZZ LIVE', 70, 130);
+  c.fillStyle = '#9db8ad'; c.font = '600 34px system-ui';
+  c.fillText('Chennai Kings vs Mumbai Stars · T20 · Chepauk', 70, 190);
+  c.fillStyle = '#fff8e1'; c.font = '900 190px system-ui';
+  c.fillText(state ? `${state.runs}/${state.wickets}` : '—', 70, 430);
+  c.fillStyle = '#e8c15a'; c.font = '800 52px system-ui';
+  c.fillText(state ? `${state.battingTeam} · ${state.overs} overs · RR ${state.runRate}` : '', 70, 530);
+  c.fillStyle = '#f6f3e7'; c.font = '600 40px system-ui';
+  c.fillText(`Win probability: ${$('wp-a').textContent} vs ${$('wp-b').textContent}`, 70, 650);
+  c.fillText(`Pressure: ${$('pressure-label').textContent}`, 70, 730);
+  const km = document.querySelector('#key-moments .moment b')?.textContent;
+  if (km) { c.fillStyle = '#9db8ad'; c.font = '600 36px system-ui'; c.fillText('Key moment: ' + km, 70, 830); }
+  c.fillStyle = '#e8c15a'; c.font = '800 38px system-ui';
+  c.fillText('krikbuzz-live-01vx.onrender.com', 70, 1230);
+  cv.toBlob(async (blob) => {
+    const file = new File([blob], 'krikbuzz-scorecard.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files:[file], title:'Krikbuzz Live scorecard' }); return; } catch {} }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'krikbuzz-scorecard.png'; a.click(); URL.revokeObjectURL(a.href);
+  });
+});
+
+/* Keyboard shortcuts: 1-6 tabs, S share, T theme */
+addEventListener('keydown', (e) => {
+  if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= tabs.length) selectTab(tabs[n-1]);
+  if (e.key.toLowerCase() === 's') $('share-btn')?.click();
+  if (e.key.toLowerCase() === 't') $('theme-btn')?.click();
+});
