@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krikbuzz Live — live cricket match centre</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>🏏 Krikbuzz Live</h1>
+  <p id="conn" role="status">Connecting…</p>
+</header>
+<main>
+  <section aria-labelledby="score-h" class="card">
+    <h2 id="score-h">Chennai Kings vs Mumbai Stars · Chepauk</h2>
+    <div id="scoreboard" aria-live="polite"><p class="muted">Loading live score…</p></div>
+  </section>
+
+  <section aria-labelledby="auth-h" class="card" id="auth-card">
+    <h2 id="auth-h">Fan login</h2>
+    <form id="auth-form">
+      <label>Name (sign up only)<input id="auth-name" autocomplete="name"></label>
+      <label>Email<input id="auth-email" type="email" required autocomplete="email"></label>
+      <label>Password<input id="auth-password" type="password" required autocomplete="current-password"></label>
+      <div class="row">
+        <button type="submit" data-mode="login">Log in</button>
+        <button type="submit" data-mode="signup" class="secondary">Sign up</button>
+      </div>
+      <p id="auth-msg" role="alert"></p>
+    </form>
+    <p id="auth-user" hidden></p>
+  </section>
+
+  <section aria-labelledby="pred-h" class="card">
+    <h2 id="pred-h">Predict next over</h2>
+    <p id="pred-target" class="muted">Waiting for match state…</p>
+    <div class="row" role="group" aria-label="Runs bucket">
+      <button class="bucket" data-bucket="0-5">0–5 runs</button>
+      <button class="bucket" data-bucket="6-10">6–10 runs</button>
+      <button class="bucket" data-bucket="11+">11+ runs</button>
+    </div>
+    <p id="pred-msg" role="alert"></p>
+    <h3>Leaderboard</h3>
+    <ol id="leaderboard"><li class="muted">No scored predictions yet.</li></ol>
+  </section>
+
+  <section aria-labelledby="feed-h" class="card">
+    <h2 id="feed-h">Ball by ball</h2>
+    <ul id="feed" aria-live="polite"><li class="muted">Waiting for the first ball…</li></ul>
+  </section>
+
+  <section aria-labelledby="chat-h" class="card">
+    <h2 id="chat-h">Fan chat</h2>
+    <ul id="chat" aria-live="polite"><li class="muted">No messages yet. Say hello!</li></ul>
+    <form id="chat-form" class="row">
+      <label class="sr" for="chat-text">Chat message</label>
+      <input id="chat-text" maxlength="500" placeholder="Cheer for your team…" required>
+      <button type="submit">Send</button>
+    </form>
+    <p id="chat-msg" role="alert"></p>
+  </section>
+
+  <section aria-labelledby="ask-h" class="card">
+    <h2 id="ask-h">Ask the match</h2>
+    <form id="ask-form" class="row">
+      <label class="sr" for="ask-q">Question about the match</label>
+      <input id="ask-q" placeholder="Who is the top scorer?" required>
+      <button type="submit">Ask</button>
+    </form>
+    <p id="ask-answer" aria-live="polite"></p>
+  </section>
+</main>
+<footer><p>Krikbuzz Live · demo match loops forever · scores update ball by ball</p></footer>
+<script src="/app.js"></script>
+</body>
+</html>

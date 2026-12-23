@@ -1,0 +1,241 @@
+'use strict';
+const express = require('express');
+const http = require('http');
+const path = require('path');
+const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+const { Store } = require('./store');
+const auth = require('./auth');
+const cricket = require('./cricket');
+const ai = require('./ai');
+
+function createApp(options = {}) {
+  const store = new Store(options.dataFile !== undefined ? options.dataFile
+    : (process.env.DATA_FILE || path.join(__dirname, '..', 'data', 'db.json')));
+  const app = express();
+  app.use(express.json({ limit: '64kb' }));
+  app.use(express.static(path.join(__dirname, '..', 'public')));
+
+  const clients = new Set(); // {ws, matchId}
+  const chatTimes = new Map(); // userId -> [timestamps]
+  const matchBalls = (id) => store.data.balls.filter((b) => b.matchId === id);
+  const findMatch = (id) => cricket.MATCHES.find((m) => m.id === id);
+
+  function broadcast(matchId, msg) {
+    const raw = JSON.stringify(msg);
+    for (const c of clients) if (c.matchId === matchId && c.ws.readyState === 1) c.ws.send(raw);
+  }
+
+  // ---- seeded admin (role enforced server-side; ADMIN_EMAILS also grants admin) ----
+  const adminEmails = (process.env.ADMIN_EMAILS || 'admin@krikbuzz.local').split(',').map((s) => s.trim().toLowerCase());
+  if (!store.data.users.some((u) => u.email === 'admin@krikbuzz.local')) {
+    store.data.users.push({ id: crypto.randomUUID(), email: 'admin@krikbuzz.local', name: 'Admin',
+      role: 'admin', passwordHash: auth.hashPassword(process.env.ADMIN_PASSWORD || 'admin1234') });
+    store.save();
+  }
+
+  function requireAuth(req, res, next) {
+    const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const claims = auth.verifyToken(token);
+    if (!claims) return res.status(401).json({ error: 'unauthorized' });
+    req.user = claims; next();
+  }
+  function requireAdmin(req, res, next) {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'admin only' });
+    next();
+  }
+  function requireMatch(req, res, next) {
+    if (!findMatch(req.params.id)) return res.status(404).json({ error: 'match not found' });
+    next();
+  }
+
+  // ---- simulator ----
+  function simulateBall(matchId = 'demo') {
+    const balls = matchBalls(matchId);
+    const sb = cricket.scoreboard(balls);
+    let { epoch, innings } = sb;
+    // innings ends at 20 overs or 10 wickets -> next innings; after innings 2, new epoch (seq keeps rising)
+    if (sb.legalBalls >= cricket.MAX_OVERS * 6 || sb.wickets >= 10) {
+      if (innings === 1) innings = 2; else { epoch += 1; innings = 1; }
+    }
+    const battingTeam = innings === 1 ? cricket.MATCHES[0].teamA : cricket.MATCHES[0].teamB;
+    const bowlingTeam = innings === 1 ? cricket.MATCHES[0].teamB : cricket.MATCHES[0].teamA;
+    const fresh = epoch !== sb.epoch || innings !== sb.innings;
+    const cur = fresh ? [] : balls.filter((b) => b.epoch === epoch && b.innings === innings);
+    const legalBefore = cur.filter(cricket.isLegal).length;
+    const wicketsBefore = cur.filter((b) => b.wicket).length;
+    const outcome = cricket.randomOutcome(options.rng);
+    const ball = {
+      matchId, seq: store.nextSeq(matchId), epoch, innings,
+      over: Math.floor(legalBefore / 6), ballInOver: (legalBefore % 6) + 1,
+      battingTeam, bowlingTeam,
+      batter: cricket.TEAMS[battingTeam][Math.min(wicketsBefore + (legalBefore % 2), 10)],
+      bowler: cricket.TEAMS[bowlingTeam][6 + (Math.floor(legalBefore / 6) % 5)],
+      runs: outcome.runs, extra: outcome.extra, wicket: outcome.wicket, legal: outcome.legal,
+      timestamp: new Date().toISOString(), commentary: '',
+    };
+    store.data.balls.push(ball);
+    // Keep the store bounded over weeks of always-live simulation: retain the
+    // most recent balls (seq counter is separate and never resets), which is
+    // far more than any reconnect-replay window needs.
+    if (store.data.balls.length > 3000) store.data.balls = store.data.balls.slice(-3000);
+    if (store.data.chat.length > 500) store.data.chat = store.data.chat.slice(-500);
+    const after = cricket.scoreboard(matchBalls(matchId));
+    ball.scoreAfter = { runs: after.runs, wickets: after.wickets, overs: after.overs, runRate: after.runRate };
+    ball.commentary = ai.templateCommentary(ball); // instant, never blocks the feed
+    scorePredictionsIfOverComplete(matchId, ball);
+    store.save();
+    broadcast(matchId, { type: 'ball', ...ball });
+    // optional LLM polish, async and non-blocking
+    ai.llmCommentary(ball).then((line) => {
+      if (line) { ball.commentary = line; store.save(); broadcast(matchId, { type: 'commentary', seq: ball.seq, commentary: line }); }
+    }).catch(() => {});
+    return ball;
+  }
+
+  function scorePredictionsIfOverComplete(matchId, ball) {
+    // Score when the over completes, or when the innings ends mid-over
+    // (10th wicket) so those predictions are never left unscored.
+    const inningsEnded = matchBalls(matchId)
+      .filter((b) => b.epoch === ball.epoch && b.innings === ball.innings && b.wicket).length >= 10;
+    if (!inningsEnded && (!ball.legal || ball.ballInOver !== 6)) return;
+    const overBalls = matchBalls(matchId).filter((b) => b.epoch === ball.epoch && b.innings === ball.innings && b.over === ball.over);
+    const overRuns = overBalls.reduce((s, b) => s + b.runs, 0);
+    for (const p of store.data.predictions) {
+      if (p.matchId === matchId && p.epoch === ball.epoch && p.innings === ball.innings && p.over === ball.over && p.points === null) {
+        p.points = cricket.predictionPoints(p.bucket, overRuns);
+        p.actualRuns = overRuns;
+      }
+    }
+  }
+
+  function leaderboard(matchId) {
+    const by = {};
+    for (const p of store.data.predictions.filter((x) => x.matchId === matchId && x.points !== null)) {
+      by[p.userId] = by[p.userId] || { userId: p.userId, name: p.name, points: 0, correct: 0, predictions: 0 };
+      by[p.userId].points += p.points; by[p.userId].predictions += 1;
+      if (p.points === 10) by[p.userId].correct += 1;
+    }
+    return Object.values(by).sort((a, b) => b.points - a.points || b.correct - a.correct);
+  }
+
+  // ---- contract endpoints ----
+  app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+
+  app.post('/api/auth/signup', (req, res) => {
+    const { email, password, name } = req.body || {};
+    if (!email || !password || !name) return res.status(400).json({ error: 'email, password and name required' });
+    const normalized = String(email).toLowerCase();
+    if (store.data.users.some((u) => u.email === normalized)) return res.status(409).json({ error: 'email already registered' });
+    const user = { id: crypto.randomUUID(), email: normalized, name: String(name),
+      role: adminEmails.includes(normalized) ? 'admin' : 'fan',
+      passwordHash: auth.hashPassword(String(password)) };
+    store.data.users.push(user); store.save();
+    res.status(201).json({ token: auth.signToken(user), user: auth.publicUser(user) });
+  });
+
+  app.post('/api/auth/login', (req, res) => {
+    const { email, password } = req.body || {};
+    const user = store.data.users.find((u) => u.email === String(email || '').toLowerCase());
+    if (!user || !auth.verifyPassword(String(password || ''), user.passwordHash)) {
+      return res.status(401).json({ error: 'invalid credentials' });
+    }
+    res.json({ token: auth.signToken(user), user: auth.publicUser(user) });
+  });
+
+  app.get('/api/matches', (req, res) => {
+    res.json({ matches: cricket.MATCHES.map((m) => ({ ...m, scoreboard: cricket.scoreboard(matchBalls(m.id)) })) });
+  });
+
+  app.get('/api/matches/:id/balls', requireMatch, (req, res) => {
+    const since = Number(req.query.since || 0);
+    res.json({ balls: matchBalls(req.params.id).filter((b) => b.seq > since) });
+  });
+
+  app.post('/api/matches/:id/predictions', requireAuth, requireMatch, (req, res) => {
+    const { innings, over, bucket } = req.body || {};
+    if (!cricket.BUCKETS.includes(bucket) || ![1, 2].includes(innings)
+      || !Number.isInteger(over) || over < 0 || over >= cricket.MAX_OVERS) {
+      return res.status(400).json({ error: 'innings, over and bucket (0-5|6-10|11+) required' });
+    }
+    const sb = cricket.scoreboard(matchBalls(req.params.id));
+    if (!cricket.predictionOpen(sb, innings, over)) {
+      return res.status(409).json({ error: 'predictions locked for that over', currentOver: sb.currentOver, innings: sb.innings });
+    }
+    const epoch = innings === sb.innings ? sb.epoch : sb.epoch; // next-innings predictions belong to current epoch
+    const dup = store.data.predictions.some((p) => p.matchId === req.params.id && p.userId === req.user.sub
+      && p.epoch === epoch && p.innings === innings && p.over === over);
+    if (dup) return res.status(409).json({ error: 'one prediction per fan per over' });
+    const prediction = { id: crypto.randomUUID(), matchId: req.params.id, userId: req.user.sub, name: req.user.name,
+      epoch, innings, over, bucket, points: null, actualRuns: null, createdAt: new Date().toISOString() };
+    store.data.predictions.push(prediction); store.save();
+    res.status(201).json({ prediction });
+  });
+
+  app.get('/api/matches/:id/leaderboard', requireMatch, (req, res) => {
+    res.json({ leaderboard: leaderboard(req.params.id) });
+  });
+
+  app.post('/api/matches/:id/chat', requireAuth, requireMatch, (req, res) => {
+    const text = String((req.body || {}).text || '').trim();
+    if (!text) return res.status(400).json({ error: 'text required' });
+    if (ai.isAbusive(text)) return res.status(422).json({ error: 'message blocked by moderation' });
+    const now = Date.now();
+    const times = (chatTimes.get(req.user.sub) || []).filter((t) => now - t < 10000);
+    if (times.length >= 5) return res.status(429).json({ error: 'rate limit: 5 messages per 10 seconds' });
+    times.push(now); chatTimes.set(req.user.sub, times);
+    const message = { id: crypto.randomUUID(), matchId: req.params.id, userId: req.user.sub,
+      name: req.user.name, text: text.slice(0, 500), timestamp: new Date().toISOString() };
+    store.data.chat.push(message); store.save();
+    broadcast(req.params.id, { type: 'chat', ...message });
+    res.status(201).json({ message });
+  });
+
+  app.get('/api/matches/:id/chat', requireMatch, (req, res) => {
+    res.json({ messages: store.data.chat.filter((m) => m.matchId === req.params.id).slice(-50) });
+  });
+
+  app.post('/api/matches/:id/ask', requireMatch, (req, res) => {
+    const { question } = req.body || {};
+    if (!question) return res.status(400).json({ error: 'question required' });
+    res.json({ answer: ai.askMatch(question, matchBalls(req.params.id), leaderboard(req.params.id)) });
+  });
+
+  app.post('/api/matches/:id/simulate', requireAuth, requireAdmin, requireMatch, (req, res) => {
+    res.status(201).json({ ball: simulateBall(req.params.id) });
+  });
+
+  app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
+
+  // ---- HTTP + WebSocket hub: replay missed balls in order, then live ----
+  const server = http.createServer(app);
+  const wss = new WebSocketServer({ noServer: true });
+  server.on('upgrade', (req, socket, head) => {
+    const url = new URL(req.url, 'http://localhost');
+    if (url.pathname !== '/ws') return socket.destroy();
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      const matchId = url.searchParams.get('matchId') || 'demo';
+      const since = Number(url.searchParams.get('since') || 0);
+      const client = { ws, matchId };
+      clients.add(client);
+      ws.send(JSON.stringify({ type: 'hello', matchId, scoreboard: cricket.scoreboard(matchBalls(matchId)) }));
+      for (const ball of matchBalls(matchId).filter((b) => b.seq > since)) {
+        ws.send(JSON.stringify({ type: 'ball', ...ball, replay: true }));
+      }
+      ws.on('close', () => clients.delete(client));
+      ws.on('error', () => clients.delete(client));
+    });
+  });
+
+  let timer = null;
+  function startSimulator(intervalMs = Number(process.env.SIMULATOR_INTERVAL_MS || 2500)) {
+    if (timer) return timer;
+    simulateBall('demo'); // always-live from boot
+    timer = setInterval(() => simulateBall('demo'), intervalMs);
+    timer.unref?.();
+    return timer;
+  }
+  return { app, server, store, simulateBall, startSimulator, leaderboard,
+    stop: () => { if (timer) clearInterval(timer); for (const c of clients) c.ws.close(); } };
+}
+module.exports = { createApp };
