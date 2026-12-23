@@ -7,7 +7,7 @@ const TEAMS = {
   'Mumbai Stars': ['I. opener', 'S. batter', 'T. middle', 'H. finisher', 'Q. keeper', 'P. allrounder', 'K. spinner', 'B. pacer', 'J. bowler', 'R. tail', 'L. eleven'],
 };
 const MATCHES = [
-  { id: 'demo', title: 'Chennai Kings vs Mumbai Stars', venue: 'Chepauk, Chennai', format: 'T20', teamA: 'Chennai Kings', teamB: 'Mumbai Stars', status: 'live' },
+  { id: 'demo', source: 'simulator', title: 'Chennai Kings vs Mumbai Stars', venue: 'Chepauk, Chennai', format: 'T20', teamA: 'Chennai Kings', teamB: 'Mumbai Stars', status: 'live', statusText: 'Demo simulator match — generated ball by ball, not a real fixture' },
 ];
 const MAX_OVERS = 20;
 

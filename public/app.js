@@ -18,11 +18,36 @@ function renderAuth() {
   $('auth-user').hidden = !user;
   if (user) $('auth-user').textContent = `Logged in as ${user.name} (${user.role})`;
 }
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function setConn(text, cls) { $('conn-text').textContent = text; $('conn').className = cls || ''; }
+
+async function refreshRealMatches() {
+  try {
+    const data = await api('/api/live-matches');
+    $('real-status').textContent = data.message || '';
+    const list = $('real-matches');
+    list.innerHTML = data.matches.length ? data.matches.map((m) => `<li>
+      <div class="match-title">${esc(m.title)} <span class="badge badge-live">${esc(m.status.toUpperCase())}</span></div>
+      ${m.score ? `<div class="match-score">${esc(m.score)}</div>` : ''}
+      <div class="match-meta">${esc([m.format, m.venue, m.date && new Date(m.date).toLocaleString()].filter(Boolean).join(' · '))}</div>
+      ${m.statusText ? `<div class="match-meta">${esc(m.statusText)}</div>` : ''}
+    </li>`).join('')
+      : '<li class="muted">No real matches to show right now — demo simulator below is live.</li>';
+    $('real-updated').textContent = data.lastUpdated
+      ? `Last updated ${new Date(data.lastUpdated).toLocaleTimeString()}${data.stale ? ' (stale cache)' : ''} · source: CricketData.org`
+      : 'Not fetched yet.';
+  } catch {
+    $('real-status').textContent = 'Real-match feed unreachable; demo simulator below is live.';
+  }
+}
+
 function renderScore(sb) {
   state = sb;
   $('scoreboard').innerHTML = sb.lastSeq
-    ? `${sb.battingTeam} ${sb.runs}/${sb.wickets} <span class="muted">(${sb.overs} ov · RR ${sb.runRate} · innings ${sb.innings})</span>`
+    ? `<span class="score-main">${esc(sb.battingTeam)} ${sb.runs}/${sb.wickets}</span>
+       <div class="score-meta"><span class="chip">${sb.overs} overs</span><span class="chip">RR ${sb.runRate}</span><span class="chip">Innings ${sb.innings}</span></div>`
     : '<span class="muted">Match starting…</span>';
+  $('score-updated').textContent = `Updated ${new Date().toLocaleTimeString()}`;
   const nextOver = sb.ballsInOver === 0 ? sb.currentOver : sb.currentOver + 1;
   $('pred-target').textContent = `Predict runs in over ${nextOver + 1} (innings ${sb.innings}). 10 pts exact bucket, 3 adjacent.`;
   $('pred-target').dataset.innings = sb.innings;
@@ -58,14 +83,14 @@ async function refreshLeaderboard() {
   try {
     const { leaderboard } = await api('/api/matches/demo/leaderboard');
     $('leaderboard').innerHTML = leaderboard.length
-      ? leaderboard.map((r) => `<li>${r.name} — ${r.points} pts (${r.correct} exact)</li>`).join('')
+      ? leaderboard.map((r) => `<li>${esc(r.name)} — ${r.points} pts (${r.correct} exact)</li>`).join('')
       : '<li class="muted">No scored predictions yet.</li>';
   } catch { /* keep last shown */ }
 }
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const ws = new WebSocket(`${proto}://${location.host}/ws?matchId=demo&since=${lastSeq}`);
-  ws.onopen = () => { $('conn').textContent = '● Live'; };
+  ws.onopen = () => setConn('Live (demo simulator)', 'live');
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'hello') renderScore(msg.scoreboard);
@@ -76,7 +101,7 @@ function connect() {
       if (li) li.textContent = li.textContent.replace(/—.*/, `— ${msg.commentary}`);
     }
   };
-  ws.onclose = () => { $('conn').textContent = 'Reconnecting…'; setTimeout(connect, 1500); };
+  ws.onclose = () => { setConn('Reconnecting…', 'down'); setTimeout(connect, 1500); };
   ws.onerror = () => ws.close();
 }
 
@@ -90,6 +115,8 @@ $('auth-form').addEventListener('submit', async (e) => {
     localStorage.setItem('krikbuzz-token', token);
     localStorage.setItem('krikbuzz-user', JSON.stringify(user));
     $('auth-msg').textContent = ''; renderAuth();
+refreshRealMatches();
+setInterval(refreshRealMatches, 60000); // server cache + quota guard do the rest
   } catch (err) { $('auth-msg').textContent = err.message; }
 });
 document.querySelectorAll('.bucket').forEach((btn) => btn.addEventListener('click', async () => {
@@ -119,6 +146,8 @@ $('ask-form').addEventListener('submit', async (e) => {
 });
 
 renderAuth();
+refreshRealMatches();
+setInterval(refreshRealMatches, 60000); // server cache + quota guard do the rest
 api('/api/matches/demo/chat').then(({ messages }) => messages.forEach(addChat)).catch(() => {});
 refreshLeaderboard();
 connect();

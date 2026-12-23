@@ -20,23 +20,86 @@ function templateCommentary(ball) {
   return `${ball.runs} run${ball.runs > 1 ? 's' : ''} to ${ball.battingTeam}, ${ball.batter} rotates strike — ${score}.`;
 }
 
-async function llmCommentary(ball) {
-  const key = process.env.GROQ_API_KEY;
+const GROUNDING_RULES = [
+  'Use ONLY the facts in the JSON below. Invent nothing:',
+  'no new names, scores, overs, venues, weather or events.',
+  'Every number you write must already appear in the facts.',
+  'If a fact is missing, leave it out instead of guessing.',
+].join(' ');
+
+/** Reject LLM text containing any number not present in the allowed facts. */
+function numbersGrounded(text, allowed) {
+  const allowedNums = new Set((String(allowed).match(/\d+(?:\.\d+)?/g) || []));
+  return (String(text).match(/\d+(?:\.\d+)?/g) || []).every((n) => allowedNums.has(n));
+}
+
+async function callGemini(prompt, options = {}) {
+  const key = options.geminiKey !== undefined ? options.geminiKey : process.env.GEMINI_API_KEY;
   if (!key) return null;
-  const prompt = `Write ONE short cricket commentary line using ONLY this ball data, invent nothing: ${JSON.stringify({
-    batter: ball.batter, bowler: ball.bowler, runs: ball.runs, wicket: ball.wicket,
-    extra: ball.extra, score: ball.scoreAfter, battingTeam: ball.battingTeam })}`;
+  const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
   try {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 80, temperature: 0.2 },
+      }),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+    return text ? text.split('\n')[0] : null;
+  } catch { return null; }
+}
+
+async function callGroq(prompt, options = {}) {
+  const key = options.groqKey !== undefined ? options.groqKey : process.env.GROQ_API_KEY;
+  if (!key) return null;
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  try {
+    const res = await fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: process.env.GROQ_MODEL || 'llama-3.1-8b-instant', messages: [{ role: 'user', content: prompt }], max_tokens: 60 }),
+      body: JSON.stringify({ model: process.env.GROQ_MODEL || 'llama-3.1-8b-instant', messages: [{ role: 'user', content: prompt }], max_tokens: 80, temperature: 0.2 }),
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
     const data = await res.json();
     return data.choices?.[0]?.message?.content?.trim().split('\n')[0] || null;
   } catch { return null; }
+}
+
+/** Gemini first, Groq second; either may be absent. Never throws. */
+async function callLlm(prompt, options = {}) {
+  return (await callGemini(prompt, options)) || (await callGroq(prompt, options));
+}
+
+async function llmCommentary(ball, options = {}) {
+  const facts = {
+    batter: ball.batter, bowler: ball.bowler, runs: ball.runs, wicket: ball.wicket,
+    extra: ball.extra, score: ball.scoreAfter, battingTeam: ball.battingTeam,
+    over: ball.over, ballInOver: ball.ballInOver,
+  };
+  const prompt = `Write ONE short cricket commentary line. ${GROUNDING_RULES} Facts: ${JSON.stringify(facts)}`;
+  const line = await callLlm(prompt, options);
+  if (!line || line.length > 220) return null;
+  return numbersGrounded(line, JSON.stringify(facts)) ? line : null;
+}
+
+/**
+ * Optional LLM polish of an already-computed grounded answer. The computed
+ * answer is the source of truth: polish may rephrase but never add facts,
+ * and any output with a new number is discarded for the original.
+ */
+async function llmPolishAnswer(question, groundedAnswer, options = {}) {
+  if (/only answer from the stored match data|No balls/.test(groundedAnswer)) return groundedAnswer;
+  const prompt = `Rephrase this cricket answer in one friendly sentence. ${GROUNDING_RULES} Question: ${JSON.stringify(String(question))} Answer facts: ${JSON.stringify(groundedAnswer)}`;
+  const line = await callLlm(prompt, options);
+  if (!line || line.length > 300) return groundedAnswer;
+  return numbersGrounded(line, groundedAnswer) ? line : groundedAnswer;
 }
 
 /** Rule-based moderation fallback (works with no LLM key). Returns true if abusive. */
@@ -79,4 +142,4 @@ function askMatch(question, balls, leaderboard) {
   if (/overs|how many balls/.test(q)) return `${sb.overs} overs bowled (${sb.legalBalls} legal balls) in innings ${sb.innings}.`;
   return refuse;
 }
-module.exports = { templateCommentary, llmCommentary, isAbusive, askMatch };
+module.exports = { templateCommentary, llmCommentary, llmPolishAnswer, callGemini, callGroq, numbersGrounded, isAbusive, askMatch };

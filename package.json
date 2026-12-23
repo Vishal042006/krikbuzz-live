@@ -1,1 +1,19 @@
-{"dependencies":{"express":"^4.19.2","ws":"^8.17.1"},"description":"Krikbuzz Live — real-time cricket match centre with AI (India AI Open Round 2)","engines":{"node":">=18"},"main":"server.js","name":"krikbuzz-live","scripts":{"dev":"node --watch server.js","start":"node server.js","test":"node --test test/*.test.js"},"type":"commonjs","version":"1.0.0"}
+{
+  "dependencies": {
+    "express": "^4.19.2",
+    "ws": "^8.17.1"
+  },
+  "description": "Krikbuzz Live \u2014 real-time cricket match centre with AI (India AI Open Round 2)",
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "server.js",
+  "name": "krikbuzz-live",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "type": "commonjs",
+  "version": "2.0.0"
+}

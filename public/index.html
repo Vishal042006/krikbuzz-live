@@ -9,12 +9,27 @@
 <body>
 <header>
   <h1>🏏 Krikbuzz Live</h1>
-  <p id="conn" role="status">Connecting…</p>
+  <p id="conn" role="status"><span id="conn-dot" aria-hidden="true">●</span> <span id="conn-text">Connecting…</span></p>
 </header>
 <main>
+  <section aria-labelledby="real-h" class="card">
+    <div class="card-head">
+      <h2 id="real-h">Real matches</h2>
+      <span class="badge badge-live">LIVE API</span>
+    </div>
+    <p id="real-status" class="muted" role="status">Checking real-match feed…</p>
+    <ul id="real-matches" class="match-list"></ul>
+    <p id="real-updated" class="muted small"></p>
+  </section>
+
   <section aria-labelledby="score-h" class="card">
-    <h2 id="score-h">Chennai Kings vs Mumbai Stars · Chepauk</h2>
+    <div class="card-head">
+      <h2 id="score-h">Chennai Kings vs Mumbai Stars · Chepauk</h2>
+      <span class="badge badge-demo">DEMO SIMULATOR</span>
+    </div>
+    <p class="muted small">Generated demo match for predictions, chat and Ask — not a real fixture. Real fixtures appear above when the live API is configured.</p>
     <div id="scoreboard" aria-live="polite"><p class="muted">Loading live score…</p></div>
+    <p id="score-updated" class="muted small"></p>
   </section>
 
   <section aria-labelledby="auth-h" class="card" id="auth-card">
@@ -71,7 +86,7 @@
     <p id="ask-answer" aria-live="polite"></p>
   </section>
 </main>
-<footer><p>Krikbuzz Live · demo match loops forever · scores update ball by ball</p></footer>
+<footer><p>Krikbuzz Live · real fixtures via CricketData.org when configured · demo simulator loops forever</p></footer>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -10,8 +10,10 @@ flowchart LR
   Hub --> Store
   Sim[Ball simulator<br/>1 ball / 2.5s, loops forever] --> Store
   Sim -->|broadcast ball| Hub
-  Sim -.->|async, non-blocking| LLM[Optional Groq LLM<br/>commentary polish]
+  Sim -.->|async, non-blocking| LLM[Optional Gemini/Groq LLM<br/>commentary + Ask polish]
   API --> Ask[Grounded Ask-the-match<br/>computed from stored balls]
+  Live[src/liveData.js<br/>quota-guarded cache] -->|currentMatches<br/><=96/day free tier| Cric[CricketData.org / CricAPI]
+  API --> Live
 ```
 
 One Node process serves REST + WebSocket + static UI: one live link, no CORS,
@@ -45,15 +47,35 @@ is a one-file change.
    no gaps and no duplicates; the client also de-dupes by seq.
 The same contract exists over REST: `GET /api/matches/:id/balls?since=<seq>`.
 
+## Real data vs demo simulator (never confused)
+
+- `src/liveData.js` polls CricketData.org `currentMatches` when
+  `CRICKET_API_KEY` is set. A 60 s tick checks freshness; upstream fetches are
+  capped by `CRICKET_POLL_MS` (default 15 min ⇒ ≤96/day, inside the free
+  ~100/day quota) and `CRICKET_DAILY_BUDGET` (default 90). The provider's own
+  `hitsToday` counter is honoured when reported. One shared in-memory cache
+  serves all clients.
+- Every match carries `source`: `"live-api"` for real fixtures,
+  `"simulator"` for the generated demo. UI badges mirror this
+  (LIVE API vs DEMO SIMULATOR) with a last-updated timestamp.
+- Failure modes are explicit, never papered over: `no-key`, `error`,
+  `quota-exhausted`, or `stale-cache` (last good data, labelled stale) with a
+  human-readable message. Real scores are never fabricated; the simulator
+  keeps the interactive features alive regardless.
+
 ## How the AI is stopped from inventing stats
 
 - **Commentary** is generated from the single stored ball record only
-  (template by default; optional LLM receives just that ball's JSON).
-  It runs async after broadcast, so it can never block or delay the feed.
+  (template by default; optional Gemini/Groq LLM receives just that ball's
+  JSON under a strict grounding prompt). It runs async after broadcast, so it
+  can never block or delay the feed.
 - **Ask the match** never asks an LLM for numbers. Intent is matched
   (score / top scorer / wickets / run rate / last ball / leader) and the
   answer is *computed* from stored balls/predictions. Anything else gets an
-  explicit refusal. If it is not in the data, the app says so.
+  explicit refusal. An LLM may only rephrase the computed answer.
+- **Number check:** any LLM output containing a number that does not appear
+  in the source facts is discarded and the template/computed text is used.
+  This is unit-tested with mocked Gemini responses.
 
 ## Predictions & chat rules
 

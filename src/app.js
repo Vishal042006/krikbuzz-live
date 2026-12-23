@@ -8,6 +8,7 @@ const { Store } = require('./store');
 const auth = require('./auth');
 const cricket = require('./cricket');
 const ai = require('./ai');
+const { createLiveData } = require('./liveData');
 
 function createApp(options = {}) {
   const store = new Store(options.dataFile !== undefined ? options.dataFile
@@ -16,6 +17,10 @@ function createApp(options = {}) {
   app.use(express.json({ limit: '64kb' }));
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
+  const liveData = options.liveData || createLiveData({
+    apiKey: options.cricketApiKey, fetchImpl: options.fetchImpl,
+    pollMs: options.cricketPollMs, dailyBudget: options.cricketDailyBudget,
+  });
   const clients = new Set(); // {ws, matchId}
   const chatTimes = new Map(); // userId -> [timestamps]
   const matchBalls = (id) => store.data.balls.filter((b) => b.matchId === id);
@@ -143,8 +148,19 @@ function createApp(options = {}) {
     res.json({ token: auth.signToken(user), user: auth.publicUser(user) });
   });
 
-  app.get('/api/matches', (req, res) => {
-    res.json({ matches: cricket.MATCHES.map((m) => ({ ...m, scoreboard: cricket.scoreboard(matchBalls(m.id)) })) });
+  app.get('/api/live-matches', async (req, res) => {
+    // Real fixtures from CricketData.org (cached + quota-guarded server-side).
+    // Never errors: no key / upstream down => empty list + explaining status.
+    res.json(await liveData.refresh());
+  });
+
+  app.get('/api/matches', async (req, res) => {
+    const demo = cricket.MATCHES.map((m) => ({ ...m, source: 'simulator',
+      scoreboard: cricket.scoreboard(matchBalls(m.id)) }));
+    const live = await liveData.refresh();
+    res.json({ matches: [...demo, ...live.matches],
+      liveData: { configured: live.configured, status: live.status, message: live.message,
+        lastUpdated: live.lastUpdated, stale: live.stale } });
   });
 
   app.get('/api/matches/:id/balls', requireMatch, (req, res) => {
@@ -195,10 +211,14 @@ function createApp(options = {}) {
     res.json({ messages: store.data.chat.filter((m) => m.matchId === req.params.id).slice(-50) });
   });
 
-  app.post('/api/matches/:id/ask', requireMatch, (req, res) => {
+  app.post('/api/matches/:id/ask', requireMatch, async (req, res) => {
     const { question } = req.body || {};
     if (!question) return res.status(400).json({ error: 'question required' });
-    res.json({ answer: ai.askMatch(question, matchBalls(req.params.id), leaderboard(req.params.id)) });
+    const grounded = ai.askMatch(question, matchBalls(req.params.id), leaderboard(req.params.id));
+    // Optional Gemini/Groq rephrase; computed answer stays source of truth.
+    const answer = await ai.llmPolishAnswer(question, grounded,
+      { fetchImpl: options.fetchImpl, geminiKey: options.geminiKey, groqKey: options.groqKey });
+    res.json({ answer });
   });
 
   app.post('/api/matches/:id/simulate', requireAuth, requireAdmin, requireMatch, (req, res) => {
@@ -235,7 +255,8 @@ function createApp(options = {}) {
     timer.unref?.();
     return timer;
   }
-  return { app, server, store, simulateBall, startSimulator, leaderboard,
-    stop: () => { if (timer) clearInterval(timer); for (const c of clients) c.ws.close(); } };
+  return { app, server, store, simulateBall, startSimulator, leaderboard, liveData,
+    startLiveData: () => liveData.start(),
+    stop: () => { if (timer) clearInterval(timer); liveData.stop(); for (const c of clients) c.ws.close(); } };
 }
 module.exports = { createApp };

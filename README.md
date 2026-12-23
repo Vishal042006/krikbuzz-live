@@ -1,8 +1,10 @@
 # Krikbuzz Live 🏏
 
-A real-time cricket match centre with AI — live scoreboard, ball-by-ball feed,
-over predictions with leaderboard, moderated fan chat, and grounded
-"Ask the match". Built for India AI Open Round 2 (Full Stack Developer · Build).
+A real-time cricket match centre with AI — **real fixtures from the
+CricketData.org (CricAPI) live API** plus a clearly-labelled **demo simulator
+match** for ball-by-ball WebSocket play, over predictions with leaderboard,
+moderated fan chat, and grounded "Ask the match". Built for India AI Open
+Round 2 (Full Stack Developer · Build). Version 2.0.0.
 
 One Node service serves the API, the WebSocket hub and the mobile-first web UI,
 so a single live link covers everything.
@@ -16,9 +18,28 @@ npm start              # http://localhost:3000
 npm test               # contract + unit tests (node:test)
 ```
 
-The demo match (`id: demo`) starts bowling immediately — one ball every
-2.5 seconds, looping forever across innings/epochs. Sequence numbers only
-ever increase, so reconnect replay always works.
+The demo match (`id: demo`, `source: "simulator"`) starts bowling immediately
+— one ball every 2.5 seconds, looping forever across innings/epochs. Sequence
+numbers only ever increase, so reconnect replay always works. It exists so
+predictions/chat/Ask always have a live match to play with; it is labelled
+**DEMO SIMULATOR** in the UI and is never presented as a real fixture.
+
+## Real live data (CricketData.org / CricAPI)
+
+Set `CRICKET_API_KEY` (free key: sign up at https://cricketdata.org) and the
+server polls `api.cricapi.com/v1/currentMatches`, normalizes real fixtures
+(`source: "live-api"`, teams, venue, status, score strings) and serves them at
+`GET /api/live-matches` and merged into `GET /api/matches`.
+
+- **Quota maths:** free tier ≈100 requests/day. A 60-second tick checks
+  freshness, but upstream fetches happen at most once per `CRICKET_POLL_MS`
+  (default 15 min ⇒ ≤96/day) and stop at `CRICKET_DAILY_BUDGET` (default 90).
+  One shared server cache serves every fan, so traffic never multiplies
+  upstream calls. Paid keys can set `CRICKET_POLL_MS=60000`.
+- **Graceful fallback, never fabricated:** no key / API down / quota spent ⇒
+  empty real list (or last good cache, marked stale) + a status message
+  explaining why. The demo simulator keeps working regardless, so the live
+  link never looks broken.
 
 ## Test logins
 
@@ -37,7 +58,8 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 | `GET /api/health` | `{ "status": "ok" }` |
 | `POST /api/auth/signup` `{email,password,name}` | → `{token, user}` |
 | `POST /api/auth/login` `{email,password}` | → `{token, user}`, Bearer auth |
-| `GET /api/matches` | matches with live scoreboard |
+| `GET /api/matches` | demo simulator match (`source:"simulator"`, with scoreboard) + real matches (`source:"live-api"`) + `liveData` status |
+| `GET /api/live-matches` | real CricketData fixtures + feed status (`ok`/`no-key`/`error`/`stale-cache`/`quota-exhausted`), `lastUpdated` |
 | `GET /api/matches/:id/balls?since=<seq>` | `{balls:[...]}` after `seq` |
 | `WS /ws?matchId=<id>&since=<seq>` | replays missed balls in order, then live `{type:"ball", seq, ...}` |
 | `POST /api/matches/:id/predictions` `{innings,over,bucket}` | bucket `0-5`/`6-10`/`11+`, locked at over start, one per fan per over, 10 exact / 3 adjacent |
@@ -54,14 +76,17 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 - ✅ M4 Predictions: locking, one-per-over, 10/3 scoring, live leaderboard
 - ✅ M5 Fan chat: realtime, 5/10s rate limit, moderation blocks abuse (422)
 - ✅ M6 AI commentary per ball (async, never blocks feed) + grounded Ask-the-match
+- ✅ Real live data: CricketData.org adapter, quota-guarded cache, honest fallback, source badges in UI
 - ✅ M7 Mobile-first UI, loading/empty/error states, labels, aria-live, focus styles
 - 🟡 G1 Redis pub/sub scale-out: designed in ARCHITECTURE.md, not needed on one instance
 - ⬜ G2 AI innings summary, bonus (push/PWA/voice): not yet
 
 ## Environment
 
-See `.env.example`. Optional `GROQ_API_KEY` upgrades commentary via an LLM
-(async polish, template fallback otherwise). No key is required to run.
+See `.env.example`. No key is required to run. Optional keys:
+`CRICKET_API_KEY` (real fixtures), `GEMINI_API_KEY` / `GROQ_API_KEY`
+(commentary + Ask polish, Gemini tried first; async, template/computed
+fallback otherwise, outputs containing invented numbers are discarded).
 
 ## Deploy (free, one service)
 
@@ -84,6 +109,21 @@ cold-start risk knowingly. Do not rely on keep-alive ping hacks.
 
 - AI assistant used to scaffold the codebase, tests and docs (21 Dec 2026);
   every module reviewed and understood by the author for the walkthrough.
-- Runtime AI: template commentary by default; optional Groq LLM commentary
-  grounded strictly in the stored ball record. Ask-the-match computes answers
-  from stored data and refuses unanswerable questions — it never invents numbers.
+- Runtime AI: template commentary by default; optional Gemini/Groq LLM
+  commentary grounded strictly in the stored ball record. Ask-the-match
+  computes answers from stored data and refuses unanswerable questions — it
+  never invents numbers.
+- 23 Dec 2026 (v2.0.0): AI-assisted upgrade adding the CricketData.org real
+  live-data adapter with quota-guarded caching and graceful fallback, Gemini
+  alongside Groq with number-grounding checks, source badges
+  (LIVE API vs DEMO SIMULATOR), and adapter/fallback tests (20/20 passing).
+
+## Honest limitations
+
+- Real-match scores refresh at most every 15 minutes on the free API tier
+  (quota, see above) and show innings totals, not ball-by-ball; ball-by-ball
+  play, predictions and chat run on the labelled demo simulator.
+- Without `CRICKET_API_KEY` there are no real fixtures — the UI says so
+  instead of faking them.
+- JSON file store + single instance (see ARCHITECTURE.md for Postgres/Redis
+  scale-out); Render free tier sleeps when idle.

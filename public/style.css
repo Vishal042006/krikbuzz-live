@@ -12,3 +12,19 @@ button.secondary{background:var(--accent2)}button:focus-visible,input:focus-visi
 ul,ol{padding-left:20px}li{margin:6px 0;overflow-wrap:anywhere}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:520px){#scoreboard{font-size:1.25rem}button{flex:1}}
+
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.card-head h2{margin:0}
+.badge{flex:none;font-size:.68rem;font-weight:800;letter-spacing:.06em;padding:4px 8px;border-radius:999px}
+.badge-live{background:#0d3b2e;color:#3ddc97;border:1px solid #1f7a5c}
+.badge-demo{background:#3a2c07;color:var(--accent);border:1px solid #8a6d1f}
+.small{font-size:.82rem}
+.match-list{list-style:none;padding:0;margin:10px 0}
+.match-list li{background:#0e1730;border:1px solid #243354;border-radius:12px;padding:12px;margin:10px 0}
+.match-title{font-weight:700}
+.match-score{font-size:1.05rem;font-weight:700;margin-top:4px}
+.match-meta{color:var(--muted);font-size:.85rem;margin-top:4px}
+#conn-dot{color:var(--muted)}#conn.live #conn-dot{color:#3ddc97}#conn.down #conn-dot{color:#ff6b6b}
+.score-main{font-size:1.7rem}
+.score-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chip{background:#0e1730;border:1px solid #33477a;border-radius:999px;padding:4px 10px;font-size:.82rem;color:var(--muted)}
