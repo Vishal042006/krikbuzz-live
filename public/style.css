@@ -249,3 +249,11 @@ body{line-height:1.5} .card p{max-width:68ch}
 .real-tools{margin:12px 0}.real-tools input{flex:1;min-width:180px}
 .filter-btn.on{border-color:var(--gold);color:var(--gold)}
 .skeleton{background:linear-gradient(100deg,rgba(20,60,48,.55) 40%,rgba(255,233,168,.45) 50%,rgba(20,60,48,.55) 60%);background-size:200% 100%}
+.phase-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid rgba(255,248,225,.08)}
+.phase-bar{grid-column:1/-1;height:6px;border-radius:99px;background:rgba(255,248,225,.12);overflow:hidden}
+.phase-bar div{height:100%;background:linear-gradient(90deg,#10d9a3,#e8c15a);border-radius:99px;transition:width .6s}
+.projection{margin-top:10px}.impact-list{list-style:none;padding:0;margin:0}
+.impact-list li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,248,225,.08)}
+.impact-list small{display:block;color:var(--muted,#9db8ad)}
+.imp-rank{width:24px;height:24px;border-radius:50%;background:rgba(232,193,90,.18);color:#e8c15a;display:grid;place-items:center;font-weight:800}
+.imp-score{margin-left:auto;color:#10d9a3;font-size:1.1em}

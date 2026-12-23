@@ -248,7 +248,8 @@ function createApp(options = {}) {
   app.get('/api/matches/:id/insights', requireMatch, (req, res) => {
     const balls = matchBalls(req.params.id);
     res.json({ insights: analytics.insights(balls), momentum: analytics.momentumSeries(balls),
-      keyMoments: analytics.keyMoments(balls), matchup: analytics.matchup(balls), pressure: analytics.pressure(balls) });
+      keyMoments: analytics.keyMoments(balls), matchup: analytics.matchup(balls), pressure: analytics.pressure(balls),
+      phases: analytics.phases(balls), impact: analytics.impactRankings(balls), projection: analytics.projection(balls) });
   });
 
   // Fan poll (JioHotstar pattern): who wins? One vote per fan, live tally.

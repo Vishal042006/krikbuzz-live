@@ -635,10 +635,27 @@ function renderV7(data) {
     $('pressure-label').textContent = `${pr.label} · ${pr.score}/100`;
     $('pressure-basis').textContent = pr.basis; }
 }
+function renderV8(data) {
+  const ph = data.phases || [];
+  if ($('phases')) $('phases').innerHTML = ph.map(p => `<div class="phase-row">
+    <span>${esc(p.label)}</span><b>${p.runs}/${p.wickets}</b>
+    <span class="muted">RR ${p.runRate} · ${p.boundaries} boundaries · ${p.dots} dots</span>
+    <div class="phase-bar"><div style="width:${Math.min(100, p.runRate / 14 * 100)}%"></div></div></div>`).join('');
+  const pr = data.projection;
+  if (pr && $('projection')) $('projection').innerHTML =
+    `<p>Projected score <b>${pr.projected}</b> <span class="muted">(${pr.range.low}–${pr.range.high})</span> · next 5 overs ≈ <b>${pr.next5Overs}</b> runs</p><p class="muted small">${esc(pr.basis)}</p>`;
+  const im = data.impact || [];
+  if ($('impact')) $('impact').innerHTML = im.length ? im.map((p, i) => `<li>
+    <span class="imp-rank">${i + 1}</span><span><b>${esc(p.name)}</b><small>${esc(p.team)} · ${esc(p.role)} · ${p.runs} runs (SR ${p.strikeRate})${p.wickets ? ` · ${p.wickets} wkts` : ''}</small></span>
+    <b class="imp-score">${p.impact}</b></li>`).join('') : '<li class="muted">Impact rankings load…</li>';
+  const fow = pr?.fallOfWickets || [];
+  if ($('fow')) $('fow').textContent = fow.length
+    ? fow.map(f => `${f.wicket}-${f.score} (${f.batter}, ${f.over} ov)`).join(' · ') : 'No wickets yet.';
+}
 const origRefreshInsights = refreshInsights;
 refreshInsights = function () {
   origRefreshInsights();
-  setTimeout(async () => { try { renderV7(await api('/api/matches/demo/insights')); } catch {} }, 300);
+  setTimeout(async () => { try { const d = await api('/api/matches/demo/insights'); renderV7(d); renderV8(d); } catch {} }, 300);
 };
 async function refreshPoll() {
   try {

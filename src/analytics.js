@@ -248,5 +248,85 @@ function pressure(balls) {
   const label = score >= 75 ? 'Extreme' : score >= 55 ? 'High' : score >= 35 ? 'Building' : 'Calm';
   return { score, label, basis: `dot balls ${Math.round(dotRate * 100)}%, ${ins.scoreboard.wickets} wickets down${ins.requiredRate ? `, RRR ${ins.requiredRate}` : ''}` };
 }
-module.exports = { winProbability, momentumSeries, insights, inningsSummary, keyMoments, matchup, pressure, PAR_SCORE };
+/** v8: phase breakdown — powerplay (1-6), middle (7-15), death (16-20).
+ * Pattern from Krickit/CricFlow phase analysis. Grounded in stored balls. */
+function phases(balls) {
+  const defs = [
+    { key: 'powerplay', label: 'Powerplay (1–6)', from: 0, to: 5 },
+    { key: 'middle', label: 'Middle (7–15)', from: 6, to: 14 },
+    { key: 'death', label: 'Death (16–20)', from: 15, to: 19 },
+  ];
+  if (!balls.length) return defs.map((d) => ({ ...d, runs: 0, wickets: 0, balls: 0, runRate: 0, boundaries: 0, dots: 0 }));
+  const sb = scoreboard(balls);
+  const cur = inningsBalls(balls, sb.epoch, sb.innings);
+  return defs.map((d) => {
+    const inPhase = cur.filter((b) => b.over >= d.from && b.over <= d.to);
+    const legal = inPhase.filter(isLegal).length;
+    const runs = inPhase.reduce((s, b) => s + b.runs, 0);
+    return { ...d, runs, wickets: inPhase.filter((b) => b.wicket).length, balls: legal,
+      runRate: legal ? +(runs / (legal / 6)).toFixed(2) : 0,
+      boundaries: inPhase.filter((b) => b.runs >= 4).length,
+      dots: inPhase.filter((b) => isLegal(b) && b.runs === 0 && !b.wicket).length };
+  });
+}
+
+/** v8: player impact rankings (MVP-style, AllCric/Fantasy pattern).
+ * Impact = batting runs + boundary bonus + strike-rate bonus
+ *        + wickets*25 + dot-ball pressure. Transparent, grounded. */
+function impactRankings(balls) {
+  if (!balls.length) return [];
+  const sb = scoreboard(balls);
+  const cur = inningsBalls(balls, sb.epoch, sb.innings);
+  const by = {};
+  const ensure = (name, team) => by[name] = by[name] || { name, team, runs: 0, ballsFaced: 0,
+    boundaries: 0, wickets: 0, ballsBowled: 0, runsConceded: 0, dotsBowled: 0 };
+  cur.forEach((b) => {
+    const bat = ensure(b.batter, b.battingTeam);
+    if (!b.extra) { bat.runs += b.runs; if (b.runs >= 4) bat.boundaries += 1; }
+    if (isLegal(b)) bat.ballsFaced += 1;
+    const bowl = ensure(b.bowler, b.bowlingTeam);
+    bowl.runsConceded += b.runs;
+    if (isLegal(b)) { bowl.ballsBowled += 1; if (b.runs === 0 && !b.wicket) bowl.dotsBowled += 1; }
+    if (b.wicket) bowl.wickets += 1;
+  });
+  return Object.values(by).map((p) => {
+    const sr = p.ballsFaced ? p.runs / p.ballsFaced * 100 : 0;
+    const econ = p.ballsBowled ? p.runsConceded / (p.ballsBowled / 6) : null;
+    const impact = Math.round(p.runs + p.boundaries * 2 + Math.max(0, (sr - 120)) * 0.15
+      + p.wickets * 25 + p.dotsBowled * 1.5 + (econ !== null && p.ballsBowled >= 6 ? Math.max(0, (9 - econ)) * 4 : 0));
+    return { ...p, strikeRate: Math.round(sr), economy: econ === null ? null : +econ.toFixed(2), impact,
+      role: p.wickets && p.runs >= 15 ? 'All-rounder' : p.wickets >= 2 ? 'Bowler' : 'Batter' };
+  }).filter((p) => p.ballsFaced || p.ballsBowled)
+    .sort((a, b) => b.impact - a.impact).slice(0, 8);
+}
+
+/** v8: session projection + fall of wickets (AllCric session projection /
+ * ESPNcricinfo scorecard pattern). Projection bands at current rate,
+ * +/- 15% rate swing, wickets-adjusted. Grounded, labelled estimate. */
+function projection(balls) {
+  const sb = scoreboard(balls);
+  const cur = balls.length ? inningsBalls(balls, sb.epoch, sb.innings) : [];
+  const t = totals(cur);
+  const ballsLeft = Math.max(0, MAX_OVERS * 6 - t.legalBalls);
+  const rr = t.legalBalls ? t.runs / (t.legalBalls / 6) : PAR_SCORE / MAX_OVERS;
+  const wicketsLeft = Math.max(0, 10 - t.wickets);
+  const wicketFactor = 0.55 + 0.45 * (wicketsLeft / 10);
+  const at = (mult) => Math.round(t.runs + (ballsLeft / 6) * rr * mult * wicketFactor);
+  // Fall of wickets: score + over at each dismissal, in order.
+  let running = 0; const fallOfWickets = [];
+  cur.forEach((b) => { running += b.runs;
+    if (b.wicket) fallOfWickets.push({ wicket: fallOfWickets.length + 1, score: running,
+      over: `${b.over}.${b.ballInOver}`, batter: b.batter, bowler: b.bowler }); });
+  // Next-5-overs session projection.
+  const sessionBalls = Math.min(ballsLeft, 30);
+  return {
+    current: { runs: t.runs, wickets: t.wickets, overs: sb.overs, runRate: +rr.toFixed(2) },
+    projected: ballsLeft === 0 || wicketsLeft === 0 ? t.runs : at(1),
+    range: { low: at(0.85), high: at(1.15) },
+    next5Overs: Math.round((sessionBalls / 6) * rr * wicketFactor),
+    ballsLeft, wicketsLeft, fallOfWickets,
+    basis: 'estimate from current rate + wickets in hand (not a guarantee)',
+  };
+}
+module.exports = { winProbability, momentumSeries, insights, inningsSummary, keyMoments, matchup, pressure, phases, impactRankings, projection, PAR_SCORE };
 
