@@ -13,6 +13,15 @@
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('krikbuzz-theme')||'light'}catch(e){}</script>
 </head>
 <body>
+<svg class="px-defs" aria-hidden="true" focusable="false"><defs>
+<symbol id="px-batter" viewBox="0 0 16 16"><rect x="4" y="1" width="7" height="2" fill="#0e7a4f"/><rect x="10" y="2" width="4" height="1" fill="#0e7a4f"/><rect x="5" y="3" width="5" height="4" fill="#f2c49b"/><rect x="9" y="5" width="1" height="1" fill="#14324f"/><rect x="5" y="7" width="5" height="4" fill="#149a66"/><rect x="10" y="8" width="2" height="2" fill="#f2c49b"/><rect x="5" y="11" width="2" height="4" fill="#fff"/><rect x="8" y="11" width="2" height="4" fill="#fff"/><rect x="4" y="15" width="3" height="1" fill="#14324f"/><rect x="8" y="15" width="3" height="1" fill="#14324f"/><rect x="11" y="9" width="2" height="2" fill="#c98a3d"/><rect x="12" y="11" width="2" height="4" fill="#e0aa55"/></symbol>
+<symbol id="px-bowler" viewBox="0 0 16 16"><rect x="4" y="2" width="7" height="2" fill="#14324f"/><rect x="10" y="3" width="3" height="1" fill="#14324f"/><rect x="5" y="4" width="5" height="4" fill="#c98a5e"/><rect x="9" y="6" width="1" height="1" fill="#14324f"/><rect x="11" y="1" width="2" height="4" fill="#c98a5e"/><rect x="12" y="0" width="2" height="2" fill="#e5484d"/><rect x="5" y="8" width="5" height="3" fill="#d92d20"/><rect x="4" y="11" width="2" height="4" fill="#14324f"/><rect x="8" y="11" width="3" height="2" fill="#14324f"/><rect x="10" y="13" width="2" height="2" fill="#14324f"/><rect x="3" y="15" width="3" height="1" fill="#fff"/><rect x="10" y="15" width="3" height="1" fill="#fff"/></symbol>
+<symbol id="px-fan" viewBox="0 0 16 16"><rect x="2" y="3" width="2" height="5" fill="#f2c49b"/><rect x="12" y="3" width="2" height="5" fill="#f2c49b"/><rect x="5" y="2" width="6" height="2" fill="#e8a317"/><rect x="5" y="4" width="6" height="4" fill="#8a5a34"/><rect x="6" y="6" width="1" height="1" fill="#14324f"/><rect x="9" y="6" width="1" height="1" fill="#14324f"/><rect x="6" y="7" width="4" height="1" fill="#fff"/><rect x="5" y="8" width="6" height="4" fill="#f0b93e"/><rect x="5" y="12" width="2" height="3" fill="#14324f"/><rect x="9" y="12" width="2" height="3" fill="#14324f"/><rect x="4" y="15" width="3" height="1" fill="#fff"/><rect x="9" y="15" width="3" height="1" fill="#fff"/></symbol>
+<symbol id="px-mic" viewBox="0 0 16 16"><rect x="5" y="1" width="6" height="2" fill="#222"/><rect x="5" y="3" width="6" height="4" fill="#f2c49b"/><rect x="6" y="5" width="1" height="1" fill="#14324f"/><rect x="9" y="5" width="1" height="1" fill="#14324f"/><rect x="5" y="7" width="6" height="5" fill="#14324f"/><rect x="7" y="7" width="2" height="3" fill="#fff"/><rect x="8" y="8" width="1" height="3" fill="#e5484d"/><rect x="11" y="6" width="3" height="3" fill="#333"/><rect x="12" y="9" width="1" height="3" fill="#777"/><rect x="5" y="12" width="2" height="3" fill="#222"/><rect x="9" y="12" width="2" height="3" fill="#222"/><rect x="4" y="15" width="3" height="1" fill="#000"/><rect x="9" y="15" width="3" height="1" fill="#000"/></symbol>
+<symbol id="px-analyst" viewBox="0 0 16 16"><rect x="4" y="1" width="7" height="2" fill="#333"/><rect x="5" y="3" width="5" height="4" fill="#c98a5e"/><rect x="5" y="5" width="5" height="1" fill="#14324f"/><rect x="5" y="7" width="5" height="4" fill="#0f766e"/><rect x="11" y="6" width="5" height="6" fill="#fff"/><rect x="12" y="10" width="1" height="1" fill="#149a66"/><rect x="13" y="9" width="1" height="2" fill="#e8a317"/><rect x="14" y="8" width="1" height="3" fill="#2b7fb8"/><rect x="5" y="11" width="2" height="4" fill="#334155"/><rect x="8" y="11" width="2" height="4" fill="#334155"/><rect x="4" y="15" width="3" height="1" fill="#111"/><rect x="8" y="15" width="3" height="1" fill="#111"/></symbol>
+<symbol id="px-ball" viewBox="0 0 16 16"><rect x="5" y="2" width="6" height="2" fill="#e5484d"/><rect x="3" y="4" width="10" height="8" fill="#e5484d"/><rect x="5" y="12" width="6" height="2" fill="#e5484d"/><rect x="6" y="4" width="1" height="8" fill="#fff"/><rect x="9" y="4" width="1" height="8" fill="#fff"/></symbol>
+<symbol id="px-trophy" viewBox="0 0 16 16"><rect x="4" y="2" width="8" height="6" fill="#f0b93e"/><rect x="2" y="3" width="2" height="3" fill="#e8a317"/><rect x="12" y="3" width="2" height="3" fill="#e8a317"/><rect x="7" y="8" width="2" height="3" fill="#e8a317"/><rect x="5" y="11" width="6" height="2" fill="#b97a06"/><rect x="4" y="13" width="8" height="2" fill="#14324f"/></symbol>
+</defs></svg>
 <a class="skip-link" href="#main">Skip to live match</a>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <div id="reward-toast" class="reward-toast" role="status" hidden></div>
@@ -20,8 +29,8 @@
 <div id="mini-bar" aria-hidden="true"><span class="mini-live">● LIVE</span><span id="mini-score">—</span><span id="mini-meta"></span></div>
 
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">K</span>
-    <div><h1>Krikbuzz <em>Live</em></h1><p class="tagline">Live cricket, ball by ball.</p></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true"><svg class="px px-brand"><use href="#px-batter"/></svg></span>
+    <div><h1>Krikbuzz <em>Live</em></h1><p class="tagline">Live cricket, ball by ball — pixel edition.</p></div>
   </div>
   <div class="top-actions">
     <p id="conn" role="status"><span id="conn-dot" aria-hidden="true"></span><span id="conn-text">Connecting…</span></p>
@@ -92,6 +101,17 @@
         </div>
       </div>
     </div>
+    <div id="pixel-stage" class="pixel-stage" aria-label="Pixel match stage">
+      <div class="px-crowd" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="px-pitch" aria-hidden="true">
+        <svg class="px px-bowler"><use href="#px-bowler"/></svg>
+        <span id="stage-ball" class="stage-ball"><svg class="px"><use href="#px-ball"/></svg></span>
+        <span class="px-stumps"><i></i><i></i><i></i></span>
+        <svg class="px px-batter" id="stage-batter"><use href="#px-batter"/></svg>
+        <svg class="px px-fan"><use href="#px-fan"/></svg>
+      </div>
+      <p id="stage-caption" class="stage-caption">The pixel players are ready. Watch every ball land here.</p>
+    </div>
     <div class="stat-grid" id="stat-grid"></div>
     <div class="hero-foot"><p id="score-updated" class="muted small freshness"></p>
     <div class="row hero-actions">
@@ -100,18 +120,18 @@
     </div></div>
   </section>
 
-  <nav class="tabs glass" role="tablist" aria-label="Match sections">
-    <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">Live</button>
-    <button role="tab" id="tab-commentary" aria-controls="panel-commentary" aria-selected="false" tabindex="-1">Commentator</button>
-    <button role="tab" id="tab-analyst" aria-controls="panel-analyst" aria-selected="false" tabindex="-1">Analyst</button>
-    <button role="tab" id="tab-predictions" aria-controls="panel-predictions" aria-selected="false" tabindex="-1">Predictions</button>
-    <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" tabindex="-1">Chat</button>
-    <button role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="false" tabindex="-1">Ask AI</button>
+  <nav class="tabs glass mode-tabs" role="tablist" aria-label="Match modes">
+    <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true"><svg class="px px-tab"><use href="#px-fan"/></svg><span>Viewer<small>Watch live</small></span></button>
+    <button role="tab" id="tab-commentary" aria-controls="panel-commentary" aria-selected="false" tabindex="-1"><svg class="px px-tab"><use href="#px-mic"/></svg><span>Commentator<small>Ball by ball</small></span></button>
+    <button role="tab" id="tab-analyst" aria-controls="panel-analyst" aria-selected="false" tabindex="-1"><svg class="px px-tab"><use href="#px-analyst"/></svg><span>Analyst<small>Deep data</small></span></button>
+    <button role="tab" id="tab-predictions" aria-controls="panel-predictions" aria-selected="false" tabindex="-1"><svg class="px px-tab"><use href="#px-trophy"/></svg><span>Predict<small>XP &amp; badges</small></span></button>
+    <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" tabindex="-1"><svg class="px px-tab"><use href="#px-ball"/></svg><span>Chat<small>Fan zone</small></span></button>
+    <button role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="false" tabindex="-1"><svg class="px px-tab"><use href="#px-batter"/></svg><span>Ask AI<small>Grounded</small></span></button>
   </nav>
 
   <section id="panel-live" role="tabpanel" aria-labelledby="tab-live" class="panel">
-    <h2 class="section-label">The essentials</h2>
-    <p class="muted mode-note">Score, equation and who's at the crease — nothing to hunt for. Deep charts live in <b>Analyst</b>; ball-by-ball in <b>Commentator</b>.</p>
+    <h2 class="section-label">Viewer mode · The essentials</h2>
+    <p class="muted mode-note">A premium live view: score, equation, who's at the crease and the fan pulse — nothing to hunt for. Deep charts live in <b>Analyst</b>; every detail in <b>Commentator</b>.</p>
     <h2 class="section-label">Players &amp; overs</h2>
     <div class="card glass">
       <div class="card-head"><h2>At the crease</h2></div>
@@ -150,7 +170,9 @@
 
   <section id="panel-commentary" role="tabpanel" aria-labelledby="tab-commentary" class="panel" hidden>
     <h2 class="section-label">Commentator mode</h2>
-    <p class="muted mode-note">For the voice of the match: every ball, the trajectory, and the moments that mattered.</p>
+    <p class="muted mode-note">For the voice of the match: matchup figures, partnership, last wicket, recent overs, trajectory and every ball.</p>
+    <div class="card glass comm-brief"><div class="card-head"><h2>Commentator brief</h2><svg class="px px-head" aria-hidden="true"><use href="#px-mic"/></svg></div>
+      <div id="comm-details" class="comm-details"><p class="muted">Brief loads with the innings…</p></div></div>
     <div class="viz-grid">
       <div class="card glass">
       <figure class="pitch-wrap" aria-label="Pitch view with animated ball trajectory">
@@ -183,6 +205,8 @@
   <section id="panel-analyst" role="tabpanel" aria-labelledby="tab-analyst" class="panel" hidden>
     <h2 class="section-label">Analyst mode</h2>
     <p class="muted mode-note">For analysts: the full picture — scoring zones, phases, pressure, impact and momentum.</p>
+    <div class="card glass analyst-brief"><div class="card-head"><h2>Analyst brief</h2><svg class="px px-head" aria-hidden="true"><use href="#px-analyst"/></svg></div>
+      <div id="analyst-brief"><p class="muted">Brief loads with the innings…</p></div></div>
     <h2 class="section-label">Match insights</h2>
     <div class="card glass">
       <div class="card-head"><h2>Win probability, ball by ball</h2></div>
@@ -306,10 +330,10 @@
 <footer><p>Krikbuzz Live · Real fixtures via CricketData.org · Demo match simulator</p><p>Shortcuts: 1–6 tabs · S share · T theme</p></footer>
 
 <nav id="bottom-nav" aria-label="Sections">
-  <button data-tab="tab-live" class="on"><span>●</span>Live</button>
-  <button data-tab="tab-commentary"><span>≡</span>Commentary</button>
-  <button data-tab="tab-analyst"><span>▦</span>Analyst</button>
-  <button data-tab="tab-predictions"><span>◎</span>Predict</button>
+  <button data-tab="tab-live" class="on"><svg class="px px-nav"><use href="#px-fan"/></svg>Viewer</button>
+  <button data-tab="tab-commentary"><svg class="px px-nav"><use href="#px-mic"/></svg>Commentary</button>
+  <button data-tab="tab-analyst"><svg class="px px-nav"><use href="#px-analyst"/></svg>Analyst</button>
+  <button data-tab="tab-predictions"><svg class="px px-nav"><use href="#px-trophy"/></svg>Predict</button>
   <button data-tab="tab-chat"><span>✦</span>Chat</button>
   <button data-tab="tab-ask"><span>?</span>Ask AI</button>
   <button data-action="matches"><span>☰</span>Matches</button>

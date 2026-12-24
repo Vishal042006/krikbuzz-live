@@ -101,7 +101,7 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 - ✅ Bonus PWA: installable manifest + service worker (shell cache-first, API network-first with last-scorecard offline fallback)
 - ✅ Bonus wicket alerts: Web Notifications opt-in (client-side; server Web Push/VAPID is the documented next step)
 - ✅ Bonus voice Ask: Web Speech recognition + spoken answer, graceful fallback where unsupported
-- ✅ Premium UI: clean professional design (warm paper/navy/green, no purple/AI look), MATCHES ticker + Live Now/Today/Upcoming/Results browser, essentials-first Live tab, Analyst + Commentator modes, animated match cards, skeleton/empty/error states, no CDN
+- ✅ Premium UI: clean professional design (warm paper/navy/green, no purple/AI look), MATCHES ticker + Live Now/Today/Upcoming/Results browser, pixel game theme (small pixel characters, animated pixel stage, stepped clean UI), Viewer / Commentator / Analyst modes with briefs, animated match cards, skeleton/empty/error states, no CDN
 - ✅ Real scorecard first: real matches open with on-demand CricketData scorecard tables; simulator demoted to a clearly-labelled optional companion
 - ✅ Analytics: win probability, required run rate, partnership, last-10, top scorer/bowler — all computed from stored balls
 

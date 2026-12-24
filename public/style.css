@@ -702,3 +702,87 @@ button:focus-visible,[role=tab]:focus-visible,a:focus-visible{outline:2px solid 
   .streak-pill,.lb-streak,#xp-fill::after{animation:none!important}
   .reward-toast{transition:none}
 }
+
+/* ============================================================
+   v16 — pixel game theme, clean & professional.
+   Small pixel characters, stepped corners, hard offset shadows,
+   cute steps() animations. Same navy/green/amber palette,
+   no clutter: white cards, one accent at a time.
+   ============================================================ */
+body{background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:22px 22px}
+.px-defs{position:absolute;width:0;height:0;overflow:hidden}
+.px{shape-rendering:crispEdges;image-rendering:pixelated;flex:none}
+.px-brand{width:38px;height:38px}
+.brand-mark{background:var(--surface);border:2px solid var(--navy);border-radius:6px;box-shadow:3px 3px 0 var(--emerald)}
+html[data-theme=dark] .brand-mark{border-color:#dbe9f5}
+h1,.score-big,.section-label,.eyebrow,.ticker-label{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.score-big{text-shadow:4px 4px 0 rgba(0,0,0,.28)}
+.glass,.card,.browser,.hero{border-radius:8px;border-width:2px;box-shadow:5px 5px 0 rgba(20,50,79,.12)}
+html[data-theme=dark] .glass,html[data-theme=dark] .card,html[data-theme=dark] .browser{box-shadow:5px 5px 0 rgba(0,0,0,.4)}
+button,.chip,.badge,.team-badge,input,.match-card,.player,.over-card,.lb-row,.game-card,.equation,.answer{border-radius:6px}
+button{box-shadow:3px 3px 0 rgba(20,50,79,.25)}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(20,50,79,.25)}
+button.ghost,button.chip-filter,button.status-tab,button.ticker-item,.tabs [role=tab],#bottom-nav button{box-shadow:none}
+.ball-chip{border-radius:6px;border-width:2px}
+.tabs{border-radius:8px}
+.mode-tabs [role=tab]{display:flex;align-items:center;justify-content:center;gap:9px;border-radius:6px;text-align:left}
+.mode-tabs [role=tab] span{display:flex;flex-direction:column;line-height:1.15}
+.mode-tabs [role=tab] small{font-size:.68rem;font-weight:650;opacity:.75}
+.px-tab{width:26px;height:26px}
+.px-head{width:34px;height:34px}
+.px-nav{width:24px;height:24px}
+#bottom-nav{border-radius:8px;border-width:2px}
+#bottom-nav button{border-radius:6px}
+.match-card{border-width:2px}
+.match-card::before{height:5px}
+.ticker{border-radius:8px;border:2px solid var(--navy)}
+.status-tabs{border-radius:8px}
+.status-tab,.chip-filter{border-radius:6px}
+
+/* pixel stage in hero: bowler -> ball -> batter, crowd above */
+.pixel-stage{margin-top:22px;border:2px solid rgba(255,255,255,.25);border-radius:8px;
+  background:linear-gradient(180deg,rgba(255,255,255,.06) 0 34%,rgba(53,201,138,.20) 34% 100%);overflow:hidden}
+.px-crowd{display:flex;justify-content:space-around;padding:8px 10px 2px}
+.px-crowd i{width:8px;height:8px;background:#f0b93e;box-shadow:0 8px 0 #5db3e8;animation:pxBob 1.2s steps(2) infinite}
+.px-crowd i:nth-child(2n){background:#ff8a8d;box-shadow:0 8px 0 #35c98a;animation-delay:.15s}
+.px-crowd i:nth-child(3n){background:#fff;box-shadow:0 8px 0 #f0b93e;animation-delay:.3s}
+.pixel-stage.celebrate .px-crowd i{animation:pxJump .45s steps(3) 4}
+@keyframes pxBob{50%{transform:translateY(-3px)}}
+@keyframes pxJump{40%{transform:translateY(-8px)}}
+.px-pitch{position:relative;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:10px 26px 8px;min-height:92px;
+  background:linear-gradient(90deg,transparent 0 18%,rgba(217,196,143,.85) 18% 82%,transparent 82%) bottom/100% 26px no-repeat}
+.px-pitch .px-bowler,.px-pitch .px-batter,.px-pitch .px-fan{width:56px;height:56px;animation:pxIdle 1s steps(2) infinite}
+.px-pitch .px-fan{width:44px;height:44px;animation-delay:.25s}
+@keyframes pxIdle{50%{transform:translateY(-3px)}}
+.px-pitch .px-batter.swing{animation:pxSwing .55s steps(4)}
+@keyframes pxSwing{30%{transform:rotate(-10deg) translateY(-4px)}65%{transform:rotate(8deg)}}
+.px-stumps{display:flex;gap:3px;align-self:flex-end;margin-bottom:4px}
+.px-stumps i{width:5px;height:24px;background:#f0b93e;border:1px solid rgba(0,0,0,.25)}
+.pixel-stage.wicket .px-stumps i{animation:pxFall .6s steps(3) forwards}
+@keyframes pxFall{to{transform:rotate(72deg) translateY(6px);opacity:.55}}
+.stage-ball{position:absolute;left:24%;bottom:44px;width:22px;height:22px}
+.stage-ball .px{width:22px;height:22px}
+.stage-ball.bowl{animation:pxBowl .8s steps(8)}
+@keyframes pxBowl{0%{left:24%;bottom:58px}45%{left:52%;bottom:30px}75%{left:70%;bottom:48px}100%{left:78%;bottom:40px}}
+.stage-caption{margin:0;padding:8px 14px;font-size:.86rem;color:#cfe0ee;background:rgba(0,0,0,.18);text-align:center;font-weight:650}
+
+/* player pixel avatars */
+.player{position:relative}
+.player .px-avatar{width:44px;height:44px;float:right;animation:pxIdle 1.1s steps(2) infinite}
+
+/* commentator / analyst briefs */
+.comm-details,.analyst-brief #analyst-brief{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.brief-item{background:var(--panel);border:2px solid var(--line);border-radius:6px;padding:12px 14px}
+.brief-item .k{color:var(--faint);font-size:.68rem;font-weight:900;letter-spacing:.11em;text-transform:uppercase}
+.brief-item .v{font-size:1.08rem;font-weight:850;margin-top:2px;overflow-wrap:anywhere}
+.brief-item .s{color:var(--muted);font-size:.82rem}
+@media(max-width:560px){
+  .px-pitch{padding:8px 12px;min-height:80px}
+  .px-pitch .px-bowler,.px-pitch .px-batter{width:46px;height:46px}
+  .px-pitch .px-fan{display:none}
+  .mode-tabs [role=tab] small{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .px-crowd i,.px-pitch .px,.player .px-avatar,.stage-ball.bowl,.pixel-stage.celebrate .px-crowd i{animation:none!important}
+}

@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v15 client: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v16 client: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -324,7 +324,9 @@ function ballChip(b, isNew) {
   const spoken = b.wicket ? 'wicket' : b.extra === 'wide' ? 'wide' : b.extra === 'noball' ? 'no ball' : `${b.runs} run${b.runs === 1 ? '' : 's'}`;
   return `<span class="ball-chip ${cls}${isNew ? ' ball-new' : ''}" role="listitem" aria-label="Over ${b.over}.${b.ballInOver}: ${spoken}" title="Over ${b.over}.${b.ballInOver}">${label}</span>`;
 }
+let lastInsights = null;
 function renderInsights(ins, momentum) {
+  lastInsights = ins;
   const wp = ins.winProbability;
   const batPct = Math.round(wp.batting * 100);
   $('wp-fill').style.width = `${batPct}%`;
@@ -363,6 +365,7 @@ function renderInsights(ins, momentum) {
     }
   }
   drawMomentum(momentum || []);
+  renderModeBriefs();
 }
 function drawMomentum(points) {
   const canvas = $('momentum');
@@ -455,7 +458,7 @@ function shotAngle(ball) {
   return (h - 90) * Math.PI / 180;
 }
 function renderViz() {
-  renderWagon(); renderManhattan(); renderWorm(); renderPlayers(); renderTimeline();
+  renderWagon(); renderManhattan(); renderWorm(); renderPlayers(); renderTimeline(); renderModeBriefs();
 }
 function renderWagon() {
   const svg = $('wagon'); if (!svg) return;
@@ -553,11 +556,11 @@ function renderPlayers() {
   if (!curBat) { el.innerHTML = '<p class="muted">Player cards load with the innings…</p>'; return; }
   const sr = curBat.balls ? Math.round(curBat.runs / curBat.balls * 100) : 0;
   el.innerHTML = `
-    <div class="player"><div class="role">On strike</div><div class="name">${esc(curBat.name)}</div>
+    <div class="player"><svg class="px px-avatar" aria-hidden="true"><use href="#px-batter"/></svg><div class="role">On strike</div><div class="name">${esc(curBat.name)}</div>
       <div class="fig">${curBat.runs}<small> (${curBat.balls}) · SR ${sr}</small></div>${formDots(curBat.form)}</div>
-    <div class="player"><div class="role">Bowling now</div><div class="name">${esc(curBowl.name)}</div>
+    <div class="player"><svg class="px px-avatar" aria-hidden="true"><use href="#px-bowler"/></svg><div class="role">Bowling now</div><div class="name">${esc(curBowl.name)}</div>
       <div class="fig">${curBowl.wickets}<small>/${curBowl.runs} · ${Math.floor(curBowl.balls / 6)}.${curBowl.balls % 6} ov</small></div>${formDots(curBowl.form)}</div>
-    <div class="player"><div class="role">Top scorer</div><div class="name">${esc(topBat.name)}</div>
+    <div class="player"><svg class="px px-avatar" aria-hidden="true"><use href="#px-trophy"/></svg><div class="role">Top scorer</div><div class="name">${esc(topBat.name)}</div>
       <div class="fig">${topBat.runs}<small> (${topBat.balls})</small></div>${formDots(topBat.form)}</div>`;
 }
 function renderTimeline() {
@@ -660,7 +663,7 @@ function addBall(ball) {
     legalBalls: Number(ball.scoreAfter.overs.split('.')[0]) * 6 + Number(ball.scoreAfter.overs.split('.')[1]),
     currentOver: Number(ball.scoreAfter.overs.split('.')[0]),
     ballsInOver: Number(ball.scoreAfter.overs.split('.')[1]) });
-  if (!ball.replay) { animateTrajectory(ball); if (ball.runs === 6 || ball.wicket) confettiBurst(ball.wicket ? 'wicket' : 'six'); }
+  if (!ball.replay) { animateStage(ball); animateTrajectory(ball); if (ball.runs === 6 || ball.wicket) confettiBurst(ball.wicket ? 'wicket' : 'six'); }
   if (ball.wicket && !ball.replay) notifyWicket(ball);
   if (!ball.replay && (ball.wicket || ball.runs >= 4)) announce(ball.commentary);
   else if (!ball.replay && ball.legal && ball.ballInOver === 6 && ball.scoreAfter)
@@ -852,7 +855,7 @@ $('auth-form').addEventListener('submit', async (e) => {
   } catch (err) { $('auth-msg').textContent = err.message; }
 });
 document.querySelectorAll('.bucket').forEach((btn) => btn.addEventListener('click', async () => {
-  if (!token) { $('pred-msg').textContent = 'Log in first (Live tab) to predict.'; return; }
+  if (!token) { $('pred-msg').textContent = 'Log in first (Viewer tab) to predict.'; return; }
   try {
     await api(`/api/matches/${currentMatchId}/predictions`, { method: 'POST', body: JSON.stringify({
       innings: Number($('pred-target').dataset.innings), over: Number($('pred-target').dataset.over),
@@ -864,7 +867,7 @@ document.querySelectorAll('.bucket').forEach((btn) => btn.addEventListener('clic
 }));
 $('chat-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!token) { $('chat-msg').textContent = 'Log in first (Live tab) to chat.'; return; }
+  if (!token) { $('chat-msg').textContent = 'Log in first (Viewer tab) to chat.'; return; }
   try {
     await api(`/api/matches/${currentMatchId}/chat`, { method: 'POST', body: JSON.stringify({ text: $('chat-text').value }) });
     $('chat-text').value = ''; $('chat-msg').textContent = '';
@@ -1045,6 +1048,63 @@ $('share-btn')?.addEventListener('click', async () => {
     a.download = 'krikbuzz-scorecard.png'; a.click(); URL.revokeObjectURL(a.href);
   });
 });
+
+
+/* ---------- v16 pixel stage + mode briefs ---------- */
+function animateStage(ball) {
+  const stage = $('pixel-stage'); if (!stage) return;
+  const cap = $('stage-caption');
+  stage.classList.remove('celebrate', 'wicket');
+  void stage.offsetWidth;
+  const ballEl = $('stage-ball');
+  if (ballEl && !reducedMotion) { ballEl.classList.remove('bowl'); void ballEl.offsetWidth; ballEl.classList.add('bowl'); }
+  const batter = $('stage-batter');
+  if (batter && !reducedMotion) { batter.classList.remove('swing'); void batter.offsetWidth; batter.classList.add('swing'); }
+  if (ball.wicket) stage.classList.add('wicket');
+  if (ball.runs >= 4 || ball.wicket) stage.classList.add('celebrate');
+  if (cap) cap.textContent = ball.wicket ? `WICKET! ${ball.bowler} strikes — pixel crowd goes wild.`
+    : ball.runs === 6 ? `SIX! ${ball.batter} launches it into the pixel stands.`
+    : ball.runs === 4 ? `FOUR! ${ball.batter} finds the rope.`
+    : `${ball.bowler} to ${ball.batter} — ${ball.extra ? ball.extra : ball.runs + ' run' + (ball.runs === 1 ? '' : 's')}. Over ${ball.over}.${ball.ballInOver}.`;
+}
+function briefItem(k, v, sub) {
+  return `<div class="brief-item"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub || '')}</div></div>`;
+}
+function renderModeBriefs() {
+  const comm = $('comm-details'), ana = $('analyst-brief');
+  if (!comm && !ana) return;
+  const balls = curInningsBalls();
+  if (!balls.length) return;
+  const { topBat, curBat, curBowl } = playerCards();
+  const last = balls[balls.length - 1];
+  const lastWicket = [...balls].reverse().find((b) => b.wicket);
+  const recentOvers = oversOf(balls).slice(-3)
+    .map((o) => `Ov ${o.over + 1}: ${o.runs}${o.wickets ? `/${o.wickets}W` : ''}`).join(' · ');
+  const ins = lastInsights;
+  if (comm) comm.innerHTML = [
+    briefItem('On strike', curBat ? `${curBat.name} ${curBat.runs} (${curBat.balls})` : '—',
+      curBat?.balls ? `SR ${Math.round(curBat.runs / curBat.balls * 100)}` : ''),
+    briefItem('Bowling', curBowl ? `${curBowl.name} ${curBowl.wickets}/${curBowl.runs}` : '—',
+      curBowl ? `${Math.floor(curBowl.balls / 6)}.${curBowl.balls % 6} overs` : ''),
+    briefItem('Partnership', ins ? `${ins.partnership.runs} runs` : '—', ins ? `${ins.partnership.balls} balls` : ''),
+    briefItem('Last wicket', lastWicket ? `${lastWicket.batter}` : 'None yet',
+      lastWicket ? `over ${lastWicket.over}.${lastWicket.ballInOver} · ${lastWicket.bowler}` : 'opening pair intact'),
+    briefItem('Equation', ins?.target ? `Need ${ins.needed} off ${ins.ballsLeft}` : `Projected ${ins?.winProbability?.projected ?? '—'}`,
+      ins?.requiredRate != null ? `RRR ${ins.requiredRate} vs CRR ${ins.scoreboard.runRate}` : `CRR ${ins?.scoreboard?.runRate ?? '—'}`),
+    briefItem('Recent overs', recentOvers || '—', `last ball ${last.over}.${last.ballInOver}`),
+  ].join('');
+  if (ana && ins) {
+    const wp = Math.round(ins.winProbability.batting * 100);
+    ana.innerHTML = [
+      briefItem('Win probability', `${wp}% batting`, ins.winProbability.basis || ''),
+      briefItem('Boundaries', String(ins.boundaries), 'fours + sixes this innings'),
+      briefItem('Top scorer', ins.topScorer ? ins.topScorer.name : '—', ins.topScorer ? `${ins.topScorer.runs} runs` : ''),
+      briefItem('Top bowler', ins.topBowler ? ins.topBowler.name : '—', ins.topBowler ? `${ins.topBowler.wickets} wickets` : 'no wickets yet'),
+      briefItem('Run rate', String(ins.scoreboard.runRate), ins.requiredRate != null ? `required ${ins.requiredRate}` : `${ins.scoreboard.overs} overs`),
+      briefItem('Partnership', `${ins.partnership.runs} (${ins.partnership.balls})`, 'current stand'),
+    ].join('');
+  }
+}
 
 /* Keyboard shortcuts: 1-6 tabs, S share, T theme */
 addEventListener('keydown', (e) => {
