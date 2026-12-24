@@ -12,6 +12,24 @@ const seen = new Set();
 const ballHistory = []; // current epoch, both innings, for wagon/manhattan/worm
 let displayedRuns = null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastUpdateAt = 0;
+function announce(text) { const el = $('sr-announcer'); if (el) { el.textContent = ''; requestAnimationFrame(() => { el.textContent = text; }); } }
+function renderFreshness() {
+  const el = $('score-updated'); if (!el || !lastUpdateAt) return;
+  const secs = Math.max(0, Math.round((Date.now() - lastUpdateAt) / 1000));
+  const stale = secs > 20 || !navigator.onLine;
+  el.classList.toggle('stale', stale);
+  el.textContent = !navigator.onLine
+    ? `Offline — showing last score from ${secs}s ago. Reconnecting automatically…`
+    : stale ? `No new ball for ${secs}s — connection may be catching up…`
+    : `Updated ${secs === 0 ? 'just now' : secs + 's ago'} · reconnect-safe replay by sequence number`;
+}
+setInterval(renderFreshness, 1000);
+addEventListener('offline', () => { setConn('Offline — last scorecard shown', 'down'); renderFreshness(); });
+addEventListener('online', () => { setConn('Back online — catching up…', 'live'); renderFreshness(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state) { refreshInsights(); refreshSummary(); renderFreshness(); }
+});
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 async function api(path, opts = {}) {
@@ -86,7 +104,8 @@ function renderScore(sb) {
   countUp(sb.runs);
   $('mini-score').textContent = `${sb.battingTeam} ${sb.runs}/${sb.wickets}`;
   $('mini-meta').textContent = `${sb.overs} ov · RR ${sb.runRate}`;
-  $('score-updated').textContent = `Updated ${new Date().toLocaleTimeString()} · reconnect-safe replay by sequence number`;
+  lastUpdateAt = Date.now(); renderFreshness();
+  document.title = `${sb.battingTeam} ${sb.runs}/${sb.wickets} (${sb.overs} ov) · Krikbuzz Live`;
   try { localStorage.setItem('krikbuzz-scorecard', JSON.stringify(sb)); } catch {}
   const nextOver = sb.ballsInOver === 0 ? sb.currentOver : sb.currentOver + 1;
   $('pred-target').textContent = `Predict runs in over ${nextOver + 1} (innings ${sb.innings}). 10 pts exact bucket, 3 adjacent. Locks when the over starts.`;
@@ -96,7 +115,8 @@ function renderScore(sb) {
 function ballChip(b) {
   const cls = b.wicket ? 'wicket' : b.runs === 6 ? 'six' : b.runs === 4 ? 'four' : b.runs === 0 && !b.extra ? 'dot' : '';
   const label = b.wicket ? 'W' : b.extra === 'wide' ? 'wd' : b.extra === 'noball' ? 'nb' : String(b.runs);
-  return `<span class="ball-chip ${cls}" title="Over ${b.over}.${b.ballInOver}">${label}</span>`;
+  const spoken = b.wicket ? 'wicket' : b.extra === 'wide' ? 'wide' : b.extra === 'noball' ? 'no ball' : `${b.runs} run${b.runs === 1 ? '' : 's'}`;
+  return `<span class="ball-chip ${cls}" role="listitem" aria-label="Over ${b.over}.${b.ballInOver}: ${spoken}" title="Over ${b.over}.${b.ballInOver}">${label}</span>`;
 }
 function renderInsights(ins, momentum) {
   const wp = ins.winProbability;
@@ -118,6 +138,20 @@ function renderInsights(ins, momentum) {
   ];
   $('stat-grid').innerHTML = cards.map(([k, v, s]) =>
     `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+  const eq = $('equation');
+  if (eq) {
+    if (ins.target && ins.needed > 0) {
+      const wktsLeft = 10 - ins.scoreboard.wickets;
+      eq.innerHTML = `<b>${esc(state?.battingTeam || 'Batting side')} need ${ins.needed} off ${ins.ballsLeft} balls</b> · ${wktsLeft} wickets in hand · RRR ${ins.requiredRate} vs CRR ${ins.scoreboard.runRate}`;
+      eq.className = 'equation chase' + (ins.requiredRate > ins.scoreboard.runRate + 2 ? ' tense' : '');
+    } else if (ins.target) {
+      eq.textContent = ins.needed === 0 ? 'Target reached — chase complete.' : 'Innings complete.';
+      eq.className = 'equation chase';
+    } else {
+      eq.innerHTML = `<b>${esc(state?.battingTeam || 'Batting side')} setting the target</b>${wp.projected ? ` · projected ${wp.projected}` : ''} · CRR ${ins.scoreboard.runRate}`;
+      eq.className = 'equation';
+    }
+  }
   drawMomentum(momentum || []);
 }
 function drawMomentum(points) {
@@ -407,6 +441,9 @@ function addBall(ball) {
     ballsInOver: Number(ball.scoreAfter.overs.split('.')[1]) });
   if (!ball.replay) { animateTrajectory(ball); if (ball.runs === 6 || ball.wicket) confettiBurst(ball.wicket); }
   if (ball.wicket && !ball.replay) notifyWicket(ball);
+  if (!ball.replay && (ball.wicket || ball.runs >= 4)) announce(ball.commentary);
+  else if (!ball.replay && ball.legal && ball.ballInOver === 6 && ball.scoreAfter)
+    announce(`End of over ${ball.over + 1}. ${ball.battingTeam} ${ball.scoreAfter.runs} for ${ball.scoreAfter.wickets}.`);
   refreshInsights();
 }
 function addChat(m) {

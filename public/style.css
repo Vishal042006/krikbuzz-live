@@ -201,6 +201,12 @@ canvas#momentum{width:100%;height:auto;display:block}
   background-size:200% 100%;animation:shimmer 1.25s infinite}
 .sk-score{height:92px;margin:14px 0}.sk-card{height:84px;margin:10px 0}
 @keyframes shimmer{to{background-position:-200% 0}}
+.equation{margin:14px 0 4px;padding:11px 14px;border-radius:14px;font-size:.98rem;line-height:1.45;
+  background:linear-gradient(90deg,rgba(232,193,90,.16),rgba(16,217,163,.10));border:1px solid var(--line)}
+.equation b{color:var(--gold)}
+.equation.chase{border-color:rgba(16,217,163,.45)}
+.equation.tense{background:linear-gradient(90deg,rgba(251,77,109,.18),rgba(232,193,90,.12));border-color:rgba(251,77,109,.5)}
+.freshness.stale{color:var(--red);font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{color:var(--muted);font-size:.85rem;text-align:center;padding-bottom:28px}
 

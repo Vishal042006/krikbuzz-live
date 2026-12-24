@@ -15,6 +15,7 @@
 <body>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><span class="stars"></span><span class="flood"></span></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
+<p id="sr-announcer" class="sr" role="status" aria-live="polite"></p>
 <div id="mini-bar" aria-hidden="true"><span class="mini-live">● LIVE</span><span id="mini-score">—</span><span id="mini-meta"></span></div>
 
 <header class="topbar">
@@ -41,11 +42,12 @@
     </div>
     <div class="hero-grid">
       <div>
-        <div id="scoreboard" aria-live="polite">
+        <div id="scoreboard" aria-label="Live scoreboard">
           <div class="skeleton sk-score" aria-hidden="true"></div>
           <p class="muted">Loading live score…</p>
         </div>
-        <div id="last10" class="last10" aria-label="Last 10 balls"></div>
+        <p id="equation" class="equation" role="status">Match equation loads with the innings…</p>
+        <div id="last10" class="last10" role="list" aria-label="Last 10 balls"></div>
         <div class="winprob" aria-label="Win probability">
           <div class="winprob-labels"><span id="wp-a">Batting —</span><span id="wp-basis" class="muted small"></span><span id="wp-b">Bowling —</span></div>
           <div class="winprob-bar" role="img" aria-label="Win probability bar"><div id="wp-fill"></div><i class="wp-shine"></i></div>
@@ -72,7 +74,7 @@
       </figure>
     </div>
     <div class="stat-grid" id="stat-grid"></div>
-    <p id="score-updated" class="muted small"></p>
+    <p id="score-updated" class="muted small freshness"></p>
   </section>
 
   <nav class="tabs glass" role="tablist" aria-label="Match sections">
@@ -171,7 +173,7 @@
 
   <section id="panel-commentary" role="tabpanel" aria-labelledby="tab-commentary" class="panel" hidden>
     <div class="card glass"><h2>Ball by ball</h2>
-      <ul id="feed" class="feed" aria-live="polite"><li class="muted">Waiting for the first ball…</li></ul></div>
+      <ul id="feed" class="feed" aria-label="Ball by ball commentary, newest first"><li class="muted">Waiting for the first ball…</li></ul></div>
   </section>
 
   <section id="panel-predictions" role="tabpanel" aria-labelledby="tab-predictions" class="panel" hidden>
