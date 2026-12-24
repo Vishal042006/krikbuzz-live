@@ -4,7 +4,7 @@ A real-time cricket match centre with AI — **real fixtures from the
 CricketData.org (CricAPI) live API** plus a clearly-labelled **demo simulator
 match** for ball-by-ball WebSocket play, over predictions with leaderboard,
 moderated fan chat, and grounded "Ask the match". Built for India AI Open
-Round 2 (Full Stack Developer · Build). Version 14.0.0 — v14 premium perfect UI (deep-navy hero score panel in both themes, sticky glass header, reveal-on-scroll motion, tactile buttons/inputs with clear focus, skip link, theme-color sync; clean professional, no purple/AI look). v13 essentials-first (Live shows only score/equation/at-the-crease; deep charts in Analyst mode, ball-by-ball + key moments + trajectory in Commentator mode) and a clearly-labelled simulated ball-by-ball companion for every real match (open a real match → Watch simulated ball-by-ball; generated play, never the real score, with predictions/chat/poll/Ask AI). v11 match navigation (Cricbuzz-style MATCHES ticker + Live Now/Today/Upcoming/Results tabs, ESPNcricinfo-style series-grouped two-row score cards): browse/search/filter every match (T20, ODI, Test; real CricketData fixtures + labelled simulator fixtures), tap any match to open its full view; simulator switching carries ball-by-ball, predictions, chat, poll and Ask AI per match. Clean professional UI throughout.
+Round 2 (Full Stack Developer · Build). Version 15.0.0 — v15 gamified predictions (XP + levels, exact-bucket streaks with flame pill, earned badges, confetti + reward toast on correct predictions via live prediction-result events, animated leaderboard with rank-up/points-gain motion and XP bars, ball-chip/feed/trajectory animations; server-derived in src/gamify.js, additive leaderboard fields). v14 premium perfect UI (deep-navy hero score panel in both themes, sticky glass header, reveal-on-scroll motion, tactile buttons/inputs with clear focus, skip link, theme-color sync; clean professional, no purple/AI look). v13 essentials-first (Live shows only score/equation/at-the-crease; deep charts in Analyst mode, ball-by-ball + key moments + trajectory in Commentator mode) and a clearly-labelled simulated ball-by-ball companion for every real match (open a real match → Watch simulated ball-by-ball; generated play, never the real score, with predictions/chat/poll/Ask AI). v11 match navigation (Cricbuzz-style MATCHES ticker + Live Now/Today/Upcoming/Results tabs, ESPNcricinfo-style series-grouped two-row score cards): browse/search/filter every match (T20, ODI, Test; real CricketData fixtures + labelled simulator fixtures), tap any match to open its full view; simulator switching carries ball-by-ball, predictions, chat, poll and Ask AI per match. Clean professional UI throughout.
 
 One Node service serves the API, the WebSocket hub and the mobile-first web UI,
 so a single live link covers everything.
@@ -50,8 +50,14 @@ server polls `api.cricapi.com/v1/currentMatches`, normalizes real fixtures
 
 | Role | Email | Password |
 |---|---|---|
-| Admin (seeded) | `admin@krikbuzz.local` | `admin1234` (override with `ADMIN_PASSWORD`) |
-| Fan | sign up in the UI | your choice |
+| Fan (live test account) | `judge@krikbuzz.local` | `judge1234` |
+| Fan | sign up in the UI (10 seconds) | your choice |
+| Admin (local/seeded) | `admin@krikbuzz.local` | `admin1234` locally; on the live deploy `ADMIN_PASSWORD` is set privately, so this default does **not** work there |
+
+If the live store was reset by a redeploy and the judge account is gone,
+sign up again with the same email/password — all fan features
+(predictions, chat, poll, Ask) work immediately. Admin-only
+`POST /api/matches/:id/simulate` is covered by the automated tests.
 
 Admins (also any email in `ADMIN_EMAILS`) can call
 `POST /api/matches/:id/simulate`; fans get 403. Roles are enforced server-side.
@@ -75,6 +81,10 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 | `POST /api/matches/:id/simulate` | admin only |
 | `GET /api/matches/:id/summary` | G2 innings summary: 3 grounded highlights (`?epoch=&innings=` optional); also pushed over WS as `{type:"summary"}` at innings end |
 | `GET /api/matches/:id/insights` | win probability, target/RRR, partnership, last-10, top scorer/bowler + momentum series |
+| `GET /api/matches/:id/real-detail` | on-demand real CricketData scorecard/info/ball-by-ball attempt for a live-api match (cached 15 min, shared daily quota; says so when provider has no ball-by-ball) |
+| `GET /api/matches/:id/simulator` | labelled simulated ball-by-ball companion for a real match (generated play, never the real score) |
+| `GET/POST /api/matches/:id/poll` | fan poll (who wins?) — one vote per fan |
+| `GET /api/matches/:id/chat` | recent chat history |
 
 ## Feature status
 
@@ -91,7 +101,8 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 - ✅ Bonus PWA: installable manifest + service worker (shell cache-first, API network-first with last-scorecard offline fallback)
 - ✅ Bonus wicket alerts: Web Notifications opt-in (client-side; server Web Push/VAPID is the documented next step)
 - ✅ Bonus voice Ask: Web Speech recognition + spoken answer, graceful fallback where unsupported
-- ✅ Premium UI: dark stadium glassmorphism, gradient hero scoreboard, animated LIVE pulse, ball chips (4/6/W), tabs (Live/Commentary/Predictions/Chat/Ask/Real Matches), win-probability bar, momentum canvas chart, skeleton/empty/error states, no CDN
+- ✅ Premium UI: clean professional design (warm paper/navy/green, no purple/AI look), MATCHES ticker + Live Now/Today/Upcoming/Results browser, essentials-first Live tab, Analyst + Commentator modes, animated match cards, skeleton/empty/error states, no CDN
+- ✅ Real scorecard first: real matches open with on-demand CricketData scorecard tables; simulator demoted to a clearly-labelled optional companion
 - ✅ Analytics: win probability, required run rate, partnership, last-10, top scorer/bowler — all computed from stored balls
 
 ## Environment
@@ -135,6 +146,13 @@ cold-start risk knowingly. Do not rely on keep-alive ping hacks.
   live-data adapter with quota-guarded caching and graceful fallback, Gemini
   alongside Groq with number-grounding checks, source badges
   (LIVE API vs DEMO SIMULATOR), and adapter/fallback tests (20/20 passing).
+
+- 24 Dec 2026 (v9–v14): AI-assisted realtime UX (chase equation, freshness
+  ticker, screen-reader announcer), clean professional redesign, full match
+  navigation across T20/ODI/Test, essentials-first Live with Analyst +
+  Commentator modes, simulated companion per real match, real scorecard
+  first with simulator demoted, premium UI polish. Tests 54/54 at v14.1.
+  Author reviewed every module for the walkthrough.
 
 ## Honest limitations
 

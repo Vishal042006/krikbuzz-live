@@ -33,6 +33,13 @@ no separate frontend deploy. Only dependencies: `express`, `ws`.
 - **predictions** `{matchId, userId, epoch, innings, over, bucket, points, actualRuns}`
   — unique per (user, epoch, innings, over); `points` null until the over ends.
 - **chat** `{matchId, userId, name, text, timestamp}`.
+- **polls** `{matchId, userId, choice}` — one vote per fan per match.
+- **simulator companions** — a real (`live-api`) match can spawn a labelled
+  simulated match (`simcomp-<realId>`) with its own balls/predictions/chat;
+  generated play is never merged into the real score.
+- **real-match cache** (in-memory) — normalized CricketData fixtures +
+  on-demand scorecard/info/ball-by-ball detail, cached 15 min under a shared
+  daily quota budget; stale data is labelled stale, never fabricated.
 
 Storage is a JSON file written atomically (tmp + rename) on each mutation:
 zero native dependencies, survives restarts on one instance. The store API is
@@ -140,3 +147,16 @@ push is the next step). Voice Ask uses Web Speech recognition +
 speechSynthesis with typed fallback where unsupported. Premium UI is
 dependency-free CSS (glassmorphism, gradient hero, ball chips, tabs,
 canvas momentum chart) so it works offline and on any phone.
+
+
+## Trade-offs (explicit)
+
+| Choice | Why | Cost / what we gave up |
+|---|---|---|
+| One Node process (REST + WS + UI) | One live link, no CORS, free-tier deploy | Single-instance fan-out ceiling; Redis bus is the scale-out path |
+| JSON file store | Zero native deps, atomic writes, demo-sized | Ephemeral on free hosting (resets on redeploy); Postgres swap is one file |
+| Simulator + real API hybrid | Brief requires an always-live demo match; free real API has no ball-by-ball for all matches | Two data sources to label honestly everywhere |
+| 15-min real-data cache | Free quota ~100 calls/day shared by all fans | Real scores are minutes old, not second-by-second |
+| Computed Ask answers, LLM only rephrases | Numbers can never be hallucinated | Narrower question coverage; explicit refusals |
+| Heuristic win probability | Explainable in walkthrough, no training data | Less accurate than a trained model |
+| Client-side wicket notifications | No VAPID/server push infra on free tier | Alerts only while the app is open/permitted |
