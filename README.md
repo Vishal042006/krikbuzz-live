@@ -4,7 +4,7 @@ A real-time cricket match centre with AI — **real fixtures from the
 CricketData.org (CricAPI) live API** plus a clearly-labelled **demo simulator
 match** for ball-by-ball WebSocket play, over predictions with leaderboard,
 moderated fan chat, and grounded "Ask the match". Built for India AI Open
-Round 2 (Full Stack Developer · Build). Version 5.0.0 (v7 research-refined UI).
+Round 2 (Full Stack Developer · Build). Version 10.0.0 — v10 clean professional UI: flat surfaces, one gold accent, segmented tabs, grouped Live sections (Match insights / Players & overs / AI summary & fan zone), calm subtle motion; every feature kept.
 
 One Node service serves the API, the WebSocket hub and the mobile-first web UI,
 so a single live link covers everything.
