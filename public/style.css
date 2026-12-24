@@ -464,3 +464,5 @@ html[data-theme=dark] .team-badge{background:hsl(var(--badge-hue,210) 35% 20%);
 .sim-cta button{font-size:1rem;padding:.7rem 1.1rem;border-radius:999px}
 .sim-cta p{margin:.6rem 0 0}
 #panel-commentary .pitch-wrap{margin:0 auto;max-width:320px}
+
+.score-table{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:.9rem}.score-table th,.score-table td{padding:7px 8px;border-bottom:1px solid var(--border,#ddd);text-align:left}.linklike{background:none;border:0;text-decoration:underline;cursor:pointer;color:inherit}

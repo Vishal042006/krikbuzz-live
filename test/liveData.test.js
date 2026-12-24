@@ -101,8 +101,8 @@ test('endpoints: /api/live-matches + merged /api/matches with source labels', as
     assert.equal(live.status, 'ok');
     assert.equal(live.matches[0].source, 'live-api');
     const all = await (await fetch(`${base}/api/matches`)).json();
-    assert.equal(all.matches[0].id, 'demo');
-    assert.equal(all.matches[0].source, 'simulator');
+    assert.equal(all.matches[0].source, 'live-api'); // real first
+    assert.ok(all.matches.some(m=>m.id==='demo'&&m.source==='simulator'));
     assert.ok(all.matches.some((m) => m.source === 'live-api'));
     assert.equal(all.liveData.status, 'ok');
     assert.equal((await (await fetch(`${base}/api/health`)).json()).status, 'ok');

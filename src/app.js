@@ -228,7 +228,7 @@ function createApp(options = {}) {
     });
     const live = await liveData.refresh();
     const real = live.matches.map((m) => ({ ...m, hasSimulator: true, simulatorId: simulatorIdFor(m.id) }));
-    res.json({ matches: [...demo, ...real],
+    res.json({ matches: [...real, ...demo],
       liveData: { configured: live.configured, status: live.status, message: live.message,
         lastUpdated: live.lastUpdated, stale: live.stale } });
   });
@@ -265,6 +265,13 @@ function createApp(options = {}) {
     return res.status(404).json({ error: 'match not found' });
   });
 
+  app.get('/api/matches/:id/real-detail', async (req,res)=>{
+    const live=await liveData.refresh(); const real=live.matches.find(m=>m.id===req.params.id);
+    if(!real) return res.status(404).json({error:'real match not found'});
+    const rawId=real.id.replace(/^live-/,'');
+    const [scorecard,info,bbb]=await Promise.all([liveData.detail('scorecard',rawId),liveData.detail('info',rawId),liveData.detail('bbb',rawId)]);
+    res.json({match:real,scorecard,info,ballByBall:bbb,source:'CricketData.org free tier',note:'Real provider data only. Ball-by-ball shown only if provider returns it; never simulated here.'});
+  });
   app.get('/api/matches/:id/balls', requireMatch, (req, res) => {
     const since = Number(req.query.since || 0);
     res.json({ balls: matchBalls(req.params.id).filter((b) => b.seq > since) });

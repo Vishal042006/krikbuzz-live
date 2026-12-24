@@ -168,7 +168,7 @@ function renderBrowser(animate = false) {
         ${teamRows(m)}
         <span class="mc-line">${esc(line)}</span>
         <span class="mc-meta">${esc([m.venue, m.date ? new Date(m.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(' · '))}</span>
-        <span class="mc-open" aria-hidden="true">${m.id === currentMatchId ? 'Viewing' : m.source === 'live-api' ? 'Open · simulated ball-by-ball inside' : 'Open match'} →</span>
+        <span class="mc-open" aria-hidden="true">${m.id === currentMatchId ? 'Viewing' : m.source === 'live-api' ? 'Open real scorecard' : 'Open match'} →</span>
       </button></li>`; }).join('')}</ul>`).join('');
   document.querySelectorAll('.match-card').forEach((b) =>
     b.addEventListener('click', () => openMatch(b.dataset.match)));
@@ -230,11 +230,18 @@ function openRealMatch(m, opts = {}) {
     ${m.date ? ` · ${esc(new Date(m.date).toLocaleString())}` : ''}</p>
     ${innings}
     ${m.statusText ? `<p class="equation">${esc(m.statusText)}</p>` : ''}
-    <div class="sim-cta">
-      <button id="sim-companion-btn" type="button">▶ Watch simulated ball-by-ball</button>
-      <p class="muted small"><b>Every match has a simulator.</b> The real score above is innings-level (CricketData, refreshed about every 15 minutes). The companion generates ball-by-ball play for these teams — clearly labelled simulated, never the real score — with predictions, chat, poll and Ask AI.</p>
-    </div>`;
+    <div id="real-scorecard"><p class="muted">Loading real scorecard…</p></div>
+    <p class="muted small">Optional demo only: <button id="sim-companion-btn" type="button" class="linklike">simulated companion (not real)</button></p>`;
   $('sim-companion-btn')?.addEventListener('click', () => openSimulatorForReal(m));
+  api(`/api/matches/${encodeURIComponent(m.id)}/real-detail`).then(d=>{
+    const sc=d.scorecard&&d.scorecard.available&&d.scorecard.data&&d.scorecard.data.scorecard;
+    const el2=$('real-scorecard'); if(!el2) return;
+    if(!Array.isArray(sc)||!sc.length){el2.innerHTML='<p class="muted">Real scorecard not published by provider yet for this match.</p>';return;}
+    el2.innerHTML=sc.map(inn=>`<h3>${esc(inn.inning||'Innings')}</h3>`+
+      ((inn.batting||[]).length?`<table class="score-table"><tr><th>Batter</th><th>Dismissal</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>${inn.batting.map(b=>`<tr><td>${esc(b.batsman&&b.batsman.name||b.name||'')}</td><td>${esc(b['dismissal-text']||b.dismissal||'')}</td><td>${esc(b.r??'')}</td><td>${esc(b.b??'')}</td><td>${esc(b['4s']??'')}</td><td>${esc(b['6s']??'')}</td><td>${esc(b.sr??'')}</td></tr>`).join('')}</table>`:'')+
+      ((inn.bowling||[]).length?`<table class="score-table"><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr>${inn.bowling.map(b=>`<tr><td>${esc(b.bowler&&b.bowler.name||b.name||'')}</td><td>${esc(b.o??'')}</td><td>${esc(b.m??'')}</td><td>${esc(b.r??'')}</td><td>${esc(b.w??'')}</td><td>${esc(b.eco??'')}</td></tr>`).join('')}</table>`:'')).join('')+
+      `<p class="muted small">Real scorecard: CricketData.org. ${d.ballByBall&&d.ballByBall.available?'Real ball-by-ball returned by provider.':'Provider did not return ball-by-ball for this match on free access.'}</p>`;
+  }).catch(()=>{const e=$('real-scorecard'); if(e)e.innerHTML='<p class="muted">Real scorecard unavailable right now.</p>';});
   renderBrowser();
   if (opts.scroll !== false) el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
 }

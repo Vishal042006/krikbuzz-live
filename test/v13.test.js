@@ -67,7 +67,7 @@ test('v13 essentials-first: Analyst + Commentator modes hold the detail', () => 
   for (const id of ['feed', 'key-moments', 'pitch']) assert.match(comm, new RegExp(`id="${id}"`), id);
   const js = pub('app.js');
   assert.match(js, /openSimulatorForReal/);
-  assert.match(js, /simulated ball-by-ball inside/);
+  assert.match(js, /Open real scorecard/);
   assert.match(js, /cards\.slice\(0, 3\)/);
   assert.match(pub('sw.js'), /krikbuzz-shell-v13/);
 });

@@ -98,6 +98,7 @@ function createLiveData(options = {}) {
   let requestsToday = 0;
   let budgetDay = new Date(now()).toISOString().slice(0, 10);
   let inFlight = null;
+  const detailCache=new Map();
   let timer = null;
 
   function rollBudgetDay() {
@@ -164,6 +165,21 @@ function createLiveData(options = {}) {
     return inFlight;
   }
 
+  async function detail(kind, rawId) {
+    const allowed={scorecard:'match_scorecard',info:'match_info',squad:'match_squad',bbb:'match_bbb'};
+    if(!allowed[kind]||!apiKey) return {available:false,reason:apiKey?'unknown detail':'no key'};
+    const key=kind+':'+rawId, hit=detailCache.get(key);
+    if(hit && now()-hit.at<15*60*1000) return hit.value;
+    rollBudgetDay(); if(requestsToday>=dailyBudget) return {available:false,reason:'daily free quota budget reached'};
+    requestsToday+=1;
+    try{
+      const r=await fetchImpl(`https://api.cricapi.com/v1/${allowed[kind]}?apikey=${encodeURIComponent(apiKey)}&id=${encodeURIComponent(rawId)}`,{signal:AbortSignal.timeout(8000)});
+      const j=await r.json();
+      const hits=Number(j.info&&j.info.hitsToday); if(Number.isFinite(hits)) requestsToday=Math.max(requestsToday,hits);
+      const value=j.status==='success'?{available:true,endpoint:allowed[kind],data:j.data,fetchedAt:new Date(now()).toISOString()}:{available:false,endpoint:allowed[kind],reason:j.reason||j.status||'not available on this plan/match'};
+      detailCache.set(key,{at:now(),value}); return value;
+    }catch(e){return {available:false,endpoint:allowed[kind],reason:e.message}}
+  }
   function start() {
     if (!apiKey || timer) return null;
     refresh().catch(() => {});
@@ -173,7 +189,7 @@ function createLiveData(options = {}) {
   }
   function stop() { if (timer) { clearInterval(timer); timer = null; } }
 
-  return { refresh, snapshot, start, stop, getLiveMatches: refresh };
+  return { refresh, snapshot, start, stop, getLiveMatches: refresh, detail };
 }
 
 module.exports = { createLiveData, normalizeMatch, normalizeMatches, API_URL, DEFAULT_POLL_MS, TICK_MS, DEFAULT_DAILY_BUDGET };
