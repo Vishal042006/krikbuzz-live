@@ -466,3 +466,137 @@ html[data-theme=dark] .team-badge{background:hsl(var(--badge-hue,210) 35% 20%);
 #panel-commentary .pitch-wrap{margin:0 auto;max-width:320px}
 
 .score-table{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:.9rem}.score-table th,.score-table td{padding:7px 8px;border-bottom:1px solid var(--border,#ddd);text-align:left}.linklike{background:none;border:0;text-decoration:underline;cursor:pointer;color:inherit}
+
+/* ============================================================
+   v14 — premium perfect UI layer.
+   Clean, professional, user-friendly: navy hero score panel,
+   sticky glass chrome, refined type/spacing, gentle motion.
+   No violet hues, no AI-slop gradients; solid colours + soft shadow.
+   ============================================================ */
+:root{--r:20px;--r-sm:14px;--maxw:1080px;
+  --shadow:0 12px 36px rgba(20,50,79,.10);
+  --shadow-sm:0 3px 14px rgba(20,50,79,.07);
+  --focus:0 0 0 3px rgba(14,122,79,.28)}
+html[data-theme=dark]{--shadow:0 14px 40px rgba(0,0,0,.42);
+  --shadow-sm:0 3px 14px rgba(0,0,0,.35);--focus:0 0 0 3px rgba(47,191,113,.35)}
+::selection{background:rgba(232,163,23,.35)}
+body{letter-spacing:-.003em;text-rendering:optimizeLegibility}
+header.topbar,main,footer{max-width:var(--maxw)}
+main:focus{outline:none}
+.skip-link{position:fixed;left:16px;top:-60px;z-index:100;background:var(--navy);color:#fff;
+  padding:11px 18px;border-radius:999px;font-weight:800;text-decoration:none;
+  transition:top .25s var(--ease)}
+.skip-link:focus{top:14px}
+html[data-theme=dark] .skip-link{background:#fff;color:#0d1620}
+
+/* sticky glass header */
+.topbar{position:sticky;top:0;z-index:45;margin-bottom:6px;
+  padding-top:16px;padding-bottom:14px;
+  background:color-mix(in srgb,var(--bg) 82%,transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
+  border-bottom:1px solid var(--line)}
+.brand-mark{box-shadow:0 8px 20px rgba(14,122,79,.35);transition:transform .3s var(--ease)}
+.brand:hover .brand-mark{transform:rotate(-6deg) scale(1.05)}
+h1{font-size:1.55rem}
+#conn{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 13px}
+.icon-btn{border-radius:999px;background:var(--surface)}
+
+/* surfaces: calmer, deeper */
+.glass{border-radius:var(--r);box-shadow:var(--shadow-sm)}
+.card,.browser{padding:26px}
+.card h2{font-size:1.12rem}
+.section-label{font-size:.74rem;margin:30px 2px 13px}
+
+/* hero: deep-navy score panel in both themes (broadcast feel) */
+.hero{--ink:#f4f8fb;--muted:#a9c0d4;--faint:#84a0b8;
+  --panel:rgba(255,255,255,.07);--surface-2:rgba(255,255,255,.10);
+  --line:rgba(255,255,255,.14);--line-strong:rgba(255,255,255,.30);
+  --gold:#f0b93e;--emerald:#35c98a;--red:#ff6b6f;--blue:#5db3e8;
+  color:var(--ink);border:1px solid rgba(255,255,255,.10);
+  background:
+    radial-gradient(560px 300px at 92% -40px,rgba(53,201,138,.20),transparent 65%),
+    radial-gradient(480px 260px at -60px 115%,rgba(240,185,62,.13),transparent 65%),
+    #102a43;
+  box-shadow:0 24px 54px rgba(16,42,67,.34);padding:32px}
+.hero::before{height:4px;background:linear-gradient(90deg,var(--emerald),var(--gold))}
+.hero h2{font-size:clamp(1.35rem,4vw,1.8rem)}
+.hero .badge{color:var(--muted)}
+.hero .badge-demo{color:var(--gold);border-color:rgba(240,185,62,.55)}
+.hero .live-pill{color:#ff8a8d;border-color:rgba(255,107,111,.55);background:rgba(255,107,111,.10)}
+.score-big{font-size:clamp(4rem,13vw,6.2rem);text-shadow:0 6px 30px rgba(0,0,0,.35)}
+.score-team{color:#cfe0ee}
+.equation{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);font-size:1.02rem}
+.chip{background:rgba(255,255,255,.08)}
+.stat-grid{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.14)}
+.stat{background:rgba(255,255,255,.06)}
+.stat:hover{background:rgba(255,255,255,.11)}
+.hero button.ghost{color:#eaf2f8;border-color:rgba(255,255,255,.32)}
+.hero button.ghost:hover{color:var(--gold);border-color:var(--gold)}
+.hero .skeleton{background:linear-gradient(100deg,rgba(255,255,255,.08) 40%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.08) 60%);
+  background-size:200% 100%}
+
+/* ticker + tabs: pill chrome with depth */
+.ticker{border-radius:16px;box-shadow:var(--shadow-sm)}
+.tabs{top:78px;box-shadow:var(--shadow);padding:6px}
+.tabs [role=tab]{transition:color .2s,background .3s var(--ease),transform .15s var(--ease)}
+.tabs [role=tab]:active{transform:scale(.96)}
+.tabs [role=tab][aria-selected=true]{box-shadow:0 6px 18px rgba(20,50,79,.28)}
+.status-tabs{box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.status-tab.on{box-shadow:0 6px 16px rgba(14,122,79,.35)}
+
+/* match cards: roomier, clearer hierarchy */
+.match-grid{gap:14px}
+.match-card{border-radius:18px;padding:18px;gap:7px}
+.team-row{padding:4px 0}
+.team-badge{min-width:50px;padding:4px 7px;border-radius:8px}
+.team-name{font-size:.98rem}
+.team-score{font-size:1.02rem}
+.mc-line{font-size:.92rem}
+
+/* buttons & inputs: tactile, obvious focus */
+button{box-shadow:0 6px 18px rgba(14,122,79,.22);transition:transform .15s var(--ease),filter .15s,box-shadow .25s var(--ease)}
+button:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(14,122,79,.28)}
+button:active{transform:scale(.97)}
+button.ghost,button.chip-filter,button.status-tab,button.ticker-item,
+.tabs [role=tab],#bottom-nav button{box-shadow:none}
+button.ghost:hover{transform:translateY(-1px)}
+input{border-radius:14px}
+input:focus{border-color:var(--emerald);box-shadow:var(--focus)}
+button:focus-visible,[role=tab]:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+/* feed / chat / lists: soft hover, newest slides in */
+.feed li,.chat li{border-radius:10px;padding:12px 10px;transition:background .2s}
+.feed li:hover,.chat li:hover{background:var(--panel)}
+.feed li:first-child,.chat li:last-child{animation:slideIn .4s var(--ease)}
+@keyframes slideIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.player{border-radius:16px;padding:19px}
+.bucket{border-radius:16px}
+.answer{border-radius:16px;animation:slideIn .4s var(--ease)}
+
+/* reveal-on-scroll (JS adds .reveal/.in-view; no-JS stays visible) */
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
+.reveal.in-view{opacity:1;transform:none}
+.panel .reveal{opacity:1;transform:none} /* tab panels animate on switch instead */
+
+/* mini scorebar + bottom nav glass */
+#mini-bar{background:color-mix(in srgb,var(--surface) 88%,transparent);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--shadow-sm)}
+@media(max-width:760px){
+  .tabs{top:auto}
+  #bottom-nav{background:color-mix(in srgb,var(--surface) 90%,transparent);
+    -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+    border-radius:24px;box-shadow:var(--shadow)}
+  #bottom-nav button.on{box-shadow:0 6px 16px rgba(20,50,79,.30)}
+  .hero{padding:24px 20px}
+  .card,.browser{padding:20px}
+}
+@media(max-width:560px){
+  .topbar{padding-top:12px;padding-bottom:11px}
+  h1{font-size:1.32rem}.brand-mark{width:42px;height:42px}
+  .score-big{font-size:4.1rem}
+  .stat-grid{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+  .reveal{opacity:1;transform:none}
+  .brand:hover .brand-mark,button:hover,.match-card:hover{transform:none}
+}

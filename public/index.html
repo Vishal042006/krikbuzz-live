@@ -13,6 +13,7 @@
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('krikbuzz-theme')||'light'}catch(e){}</script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to live match</a>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <p id="sr-announcer" class="sr" role="status" aria-live="polite"></p>
 <div id="mini-bar" aria-hidden="true"><span class="mini-live">● LIVE</span><span id="mini-score">—</span><span id="mini-meta"></span></div>
@@ -27,7 +28,8 @@
   </div>
 </header>
 
-<main id="swipe-zone">
+<main id="main" tabindex="-1">
+<div id="swipe-zone">
   <nav class="ticker" aria-label="Matches ticker">
     <span class="ticker-label">MATCHES</span>
     <div id="match-ticker" class="ticker-track" aria-busy="true"><span class="ticker-skeleton skeleton" aria-hidden="true"></span><span class="ticker-skeleton skeleton" aria-hidden="true"></span><span class="ticker-skeleton skeleton" aria-hidden="true"></span></div>
@@ -288,6 +290,7 @@
   </section>
 
   </div>
+</div>
 </main>
 <footer><p>Krikbuzz Live · Real fixtures via CricketData.org · Demo match simulator</p><p>Shortcuts: 1–6 tabs · S share · T theme</p></footer>
 

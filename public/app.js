@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v13 client: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v14 client: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -812,13 +812,27 @@ refreshLeaderboard();
 loadHistory();
 connect();
 /* v6 chrome: theme, bottom nav, swipe tabs, sticky mini scorebar */
+function syncThemeChrome(theme) {
+  $('theme-btn').textContent = theme === 'light' ? '☾' : '☀';
+  $('theme-btn').setAttribute('aria-label', theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
+  document.querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', theme === 'light' ? '#faf8f3' : '#0d1620');
+}
 $('theme-btn').addEventListener('click', () => {
   const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
   document.documentElement.dataset.theme = next;
   try { localStorage.setItem('krikbuzz-theme', next); } catch {}
-  $('theme-btn').textContent = next === 'light' ? '☾' : '☀';
+  syncThemeChrome(next);
 });
-if (document.documentElement.dataset.theme === 'light') $('theme-btn').textContent = '☾';
+syncThemeChrome(document.documentElement.dataset.theme || 'light');
+/* v14 reveal-on-scroll: gentle rise for cards as they enter, once only */
+if (!reducedMotion && 'IntersectionObserver' in window) {
+  const revealIO = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in-view'); revealIO.unobserve(e.target); }
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
+  document.querySelectorAll('.browser,.hero,.panel>.card,.viz-grid>.card')
+    .forEach((el) => { el.classList.add('reveal'); revealIO.observe(el); });
+}
 document.querySelectorAll('#bottom-nav button').forEach((b) =>
   b.addEventListener('click', () => {
     if (b.dataset.action === 'matches') {

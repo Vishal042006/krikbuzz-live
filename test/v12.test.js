@@ -36,5 +36,5 @@ test('v12 keeps navigation/features and bumps shell cache', () => {
   for (const fn of ['renderTicker', 'renderBrowser', 'openMatch', 'switchSimulator', 'openRealMatch']) {
     assert.match(js, new RegExp(`function ${fn}`), fn);
   }
-  assert.match(pub('sw.js'), /krikbuzz-shell-v13/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v14/);
 });
