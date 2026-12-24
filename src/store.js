@@ -11,7 +11,7 @@ const path = require('path');
 class Store {
   constructor(file) {
     this.file = file || null; // null => in-memory only (tests)
-    this.data = { users: [], balls: [], predictions: [], chat: [], polls: [], seq: {} };
+    this.data = { users: [], balls: [], predictions: [], chat: [], polls: [], companions: [], seq: {} };
     if (this.file && fs.existsSync(this.file)) {
       try { this.data = { ...this.data, ...JSON.parse(fs.readFileSync(this.file, 'utf8')) }; }
       catch { /* corrupt file: start clean rather than crash the live link */ }

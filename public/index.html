@@ -75,7 +75,7 @@
       </div>
       <span class="live-pill" id="hero-live"><span class="pulse" aria-hidden="true"></span>LIVE</span>
     </div>
-    <div class="hero-grid">
+    <div class="hero-grid hero-simple">
       <div>
         <div id="scoreboard" aria-label="Live scoreboard">
           <div class="skeleton sk-score" aria-hidden="true"></div>
@@ -86,27 +86,8 @@
         <div class="winprob" aria-label="Win probability">
           <div class="winprob-labels"><span id="wp-a">Batting —</span><span id="wp-basis" class="muted small"></span><span id="wp-b">Bowling —</span></div>
           <div class="winprob-bar" role="img" aria-label="Win probability bar"><div id="wp-fill"></div><i class="wp-shine"></i></div>
-          <canvas id="wp-spark" width="520" height="64" role="img" aria-label="Win probability sparkline"></canvas>
-          <p class="muted small" id="ball-impact"></p>
         </div>
       </div>
-      <figure class="pitch-wrap" aria-label="Pitch view with animated ball trajectory">
-        <svg id="pitch" viewBox="0 0 200 260" role="img" aria-label="Cricket pitch, ball trajectory animates each delivery">
-          <defs><linearGradient id="pitchg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#d9c48f"/><stop offset=".5" stop-color="#c9ad6d"/><stop offset="1" stop-color="#a98c4e"/>
-          </linearGradient></defs>
-          <ellipse cx="100" cy="130" rx="96" ry="124" class="outfield"/>
-          <ellipse cx="100" cy="130" rx="70" ry="96" class="ring"/>
-          <rect x="78" y="30" width="44" height="200" rx="6" fill="url(#pitchg)"/>
-          <line x1="78" y1="58" x2="122" y2="58" class="crease"/><line x1="78" y1="202" x2="122" y2="202" class="crease"/>
-          <g class="stumps"><rect x="94" y="46" width="3" height="12"/><rect x="99" y="46" width="3" height="12"/><rect x="104" y="46" width="3" height="12"/>
-          <rect x="94" y="202" width="3" height="12"/><rect x="99" y="202" width="3" height="12"/><rect x="104" y="202" width="3" height="12"/></g>
-          <path id="traj" d="" fill="none"/>
-          <circle id="traj-ball" r="6" cx="100" cy="52"/>
-          <text id="traj-label" x="100" y="248" text-anchor="middle">awaiting ball</text>
-        </svg>
-        <figcaption>Ball trajectory</figcaption>
-      </figure>
     </div>
     <div class="stat-grid" id="stat-grid"></div>
     <div class="hero-foot"><p id="score-updated" class="muted small freshness"></p>
@@ -118,41 +99,22 @@
 
   <nav class="tabs glass" role="tablist" aria-label="Match sections">
     <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">Live</button>
-    <button role="tab" id="tab-commentary" aria-controls="panel-commentary" aria-selected="false" tabindex="-1">Commentary</button>
+    <button role="tab" id="tab-commentary" aria-controls="panel-commentary" aria-selected="false" tabindex="-1">Commentator</button>
+    <button role="tab" id="tab-analyst" aria-controls="panel-analyst" aria-selected="false" tabindex="-1">Analyst</button>
     <button role="tab" id="tab-predictions" aria-controls="panel-predictions" aria-selected="false" tabindex="-1">Predictions</button>
     <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" tabindex="-1">Chat</button>
     <button role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="false" tabindex="-1">Ask AI</button>
   </nav>
 
   <section id="panel-live" role="tabpanel" aria-labelledby="tab-live" class="panel">
-    <h2 class="section-label">Match insights</h2>
-    <div class="viz-grid">
-      <div class="card glass viz">
-        <div class="card-head"><h2>Wagon wheel</h2></div>
-        <p class="muted small">Where the runs went this innings.</p>
-        <svg id="wagon" viewBox="0 0 260 260" role="img" aria-label="Wagon wheel of scoring shots"></svg>
-        <p class="legend"><i class="dot four"></i>Four <i class="dot six"></i>Six <i class="dot run"></i>1–3 <i class="dot wk"></i>Wicket</p>
-      </div>
-      <div class="card glass viz">
-        <div class="card-head"><h2>Manhattan</h2></div>
-        <p class="muted small">Runs per over. Red ticks are wickets.</p>
-        <svg id="manhattan" viewBox="0 0 340 200" role="img" aria-label="Manhattan chart, runs per over"></svg>
-        <div class="card-head worm-head"><h2>Worm</h2></div>
-        <svg id="worm" viewBox="0 0 340 150" role="img" aria-label="Worm chart, cumulative runs by over"></svg>
-        <p class="legend"><i class="line inn1"></i>Innings 1 <i class="line inn2"></i>Innings 2</p>
-      </div>
+    <h2 class="section-label">The essentials</h2>
+    <p class="muted mode-note">Score, equation and who's at the crease — nothing to hunt for. Deep charts live in <b>Analyst</b>; ball-by-ball in <b>Commentator</b>.</p>
+    <h2 class="section-label">Players &amp; overs</h2>
+    <div class="card glass">
+      <div class="card-head"><h2>At the crease</h2></div>
+      <div id="players" class="players"><p class="muted">Player cards load with the innings…</p></div>
     </div>
-    <div class="viz-grid">
-      <div class="card glass">
-        <div class="card-head"><h2>Key moments</h2></div>
-        <ul id="key-moments" class="moments"><li class="muted">Moments appear as the match unfolds…</li></ul>
-      </div>
-      <div class="card glass">
-        <div class="card-head"><h2>Matchup &amp; pressure</h2></div>
-        <div id="matchup"><p class="muted">Matchup loads…</p></div>
-        <div class="pressure"><div class="pressure-head"><span>Pressure on batting side</span><b id="pressure-label">—</b></div>
-        <div class="pressure-bar" role="img" aria-label="Pressure meter"><div id="pressure-fill"></div></div>
-        <p id="pressure-basis" class="muted small"></p></div>
+    <div class="card glass">
         <div class="poll">
           <h3>Fan poll — who wins?</h3>
           <div class="row"><button class="ghost poll-btn" id="poll-a" data-choice="teamA">Chennai Kings</button>
@@ -160,35 +122,6 @@
           <div class="poll-bar" role="img" aria-label="Fan poll results"><div id="poll-fill"></div></div>
           <p id="poll-result" class="muted small">Vote to see fan sentiment.</p>
         </div>
-      </div>
-    </div>
-    <div class="viz-grid">
-      <div class="card glass">
-        <div class="card-head"><h2>Phase breakdown</h2></div>
-        <div id="phases"><p class="muted">Phases load with the innings…</p></div>
-        <div id="projection" class="projection"></div>
-      </div>
-      <div class="card glass">
-        <div class="card-head"><h2>Player impact</h2></div>
-        <ol id="impact" class="impact-list"><li class="muted">Impact rankings load…</li></ol>
-        <h3>Fall of wickets</h3>
-        <p id="fow" class="muted small">No wickets yet.</p>
-      </div>
-    </div>
-    <h2 class="section-label">Players &amp; overs</h2>
-    <div class="card glass">
-      <div class="card-head"><h2>At the crease</h2></div>
-      <div id="players" class="players"><p class="muted">Player cards load with the innings…</p></div>
-    </div>
-    <div class="card glass">
-      <h2>Over by over</h2>
-      <div id="timeline" class="timeline" aria-label="Over by over timeline"><p class="muted">Timeline builds as overs complete…</p></div>
-    </div>
-    <div class="card glass">
-      <h2>Momentum ribbon</h2>
-      <p class="muted small">Win probability after every ball.</p>
-      <canvas id="momentum" width="680" height="220" role="img" aria-label="Momentum chart of win probability"></canvas>
-      <p id="momentum-empty" class="muted">Chart appears once balls are bowled.</p>
     </div>
     <h2 class="section-label">AI summary &amp; fan zone</h2>
     <div class="card glass" id="summary-card">
@@ -213,8 +146,95 @@
   </section>
 
   <section id="panel-commentary" role="tabpanel" aria-labelledby="tab-commentary" class="panel" hidden>
+    <h2 class="section-label">Commentator mode</h2>
+    <p class="muted mode-note">For the voice of the match: every ball, the trajectory, and the moments that mattered.</p>
+    <div class="viz-grid">
+      <div class="card glass">
+      <figure class="pitch-wrap" aria-label="Pitch view with animated ball trajectory">
+        <svg id="pitch" viewBox="0 0 200 260" role="img" aria-label="Cricket pitch, ball trajectory animates each delivery">
+          <defs><linearGradient id="pitchg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#d9c48f"/><stop offset=".5" stop-color="#c9ad6d"/><stop offset="1" stop-color="#a98c4e"/>
+          </linearGradient></defs>
+          <ellipse cx="100" cy="130" rx="96" ry="124" class="outfield"/>
+          <ellipse cx="100" cy="130" rx="70" ry="96" class="ring"/>
+          <rect x="78" y="30" width="44" height="200" rx="6" fill="url(#pitchg)"/>
+          <line x1="78" y1="58" x2="122" y2="58" class="crease"/><line x1="78" y1="202" x2="122" y2="202" class="crease"/>
+          <g class="stumps"><rect x="94" y="46" width="3" height="12"/><rect x="99" y="46" width="3" height="12"/><rect x="104" y="46" width="3" height="12"/>
+          <rect x="94" y="202" width="3" height="12"/><rect x="99" y="202" width="3" height="12"/><rect x="104" y="202" width="3" height="12"/></g>
+          <path id="traj" d="" fill="none"/>
+          <circle id="traj-ball" r="6" cx="100" cy="52"/>
+          <text id="traj-label" x="100" y="248" text-anchor="middle">awaiting ball</text>
+        </svg>
+        <figcaption>Ball trajectory</figcaption>
+      </figure>
+      </div>
+      <div class="card glass">
+        <div class="card-head"><h2>Key moments</h2></div>
+        <ul id="key-moments" class="moments"><li class="muted">Moments appear as the match unfolds…</li></ul>
+      </div>
+    </div>
     <div class="card glass"><h2>Ball by ball</h2>
       <ul id="feed" class="feed" aria-label="Ball by ball commentary, newest first"><li class="muted">Waiting for the first ball…</li></ul></div>
+  </section>
+
+  <section id="panel-analyst" role="tabpanel" aria-labelledby="tab-analyst" class="panel" hidden>
+    <h2 class="section-label">Analyst mode</h2>
+    <p class="muted mode-note">For analysts: the full picture — scoring zones, phases, pressure, impact and momentum.</p>
+    <h2 class="section-label">Match insights</h2>
+    <div class="card glass">
+      <div class="card-head"><h2>Win probability, ball by ball</h2></div>
+      <canvas id="wp-spark" width="520" height="64" role="img" aria-label="Win probability sparkline"></canvas>
+      <p class="muted small" id="ball-impact"></p>
+      <div class="stat-grid" id="detailed-stats"></div>
+    </div>
+    <div class="viz-grid">
+      <div class="card glass viz">
+        <div class="card-head"><h2>Wagon wheel</h2></div>
+        <p class="muted small">Where the runs went this innings.</p>
+        <svg id="wagon" viewBox="0 0 260 260" role="img" aria-label="Wagon wheel of scoring shots"></svg>
+        <p class="legend"><i class="dot four"></i>Four <i class="dot six"></i>Six <i class="dot run"></i>1–3 <i class="dot wk"></i>Wicket</p>
+      </div>
+      <div class="card glass viz">
+        <div class="card-head"><h2>Manhattan</h2></div>
+        <p class="muted small">Runs per over. Red ticks are wickets.</p>
+        <svg id="manhattan" viewBox="0 0 340 200" role="img" aria-label="Manhattan chart, runs per over"></svg>
+        <div class="card-head worm-head"><h2>Worm</h2></div>
+        <svg id="worm" viewBox="0 0 340 150" role="img" aria-label="Worm chart, cumulative runs by over"></svg>
+        <p class="legend"><i class="line inn1"></i>Innings 1 <i class="line inn2"></i>Innings 2</p>
+      </div>
+    </div>
+    <div class="viz-grid">
+      <div class="card glass">
+        <div class="card-head"><h2>Matchup &amp; pressure</h2></div>
+        <div id="matchup"><p class="muted">Matchup loads…</p></div>
+        <div class="pressure"><div class="pressure-head"><span>Pressure on batting side</span><b id="pressure-label">—</b></div>
+        <div class="pressure-bar" role="img" aria-label="Pressure meter"><div id="pressure-fill"></div></div>
+        <p id="pressure-basis" class="muted small"></p></div>
+      </div>
+    </div>
+    <div class="viz-grid">
+      <div class="card glass">
+        <div class="card-head"><h2>Phase breakdown</h2></div>
+        <div id="phases"><p class="muted">Phases load with the innings…</p></div>
+        <div id="projection" class="projection"></div>
+      </div>
+      <div class="card glass">
+        <div class="card-head"><h2>Player impact</h2></div>
+        <ol id="impact" class="impact-list"><li class="muted">Impact rankings load…</li></ol>
+        <h3>Fall of wickets</h3>
+        <p id="fow" class="muted small">No wickets yet.</p>
+      </div>
+    </div>
+    <div class="card glass">
+      <h2>Over by over</h2>
+      <div id="timeline" class="timeline" aria-label="Over by over timeline"><p class="muted">Timeline builds as overs complete…</p></div>
+    </div>
+    <div class="card glass">
+      <h2>Momentum ribbon</h2>
+      <p class="muted small">Win probability after every ball.</p>
+      <canvas id="momentum" width="680" height="220" role="img" aria-label="Momentum chart of win probability"></canvas>
+      <p id="momentum-empty" class="muted">Chart appears once balls are bowled.</p>
+    </div>
   </section>
 
   <section id="panel-predictions" role="tabpanel" aria-labelledby="tab-predictions" class="panel" hidden>
@@ -269,11 +289,12 @@
 
   </div>
 </main>
-<footer><p>Krikbuzz Live · Real fixtures via CricketData.org · Demo match simulator</p><p>Shortcuts: 1–5 tabs · S share · T theme</p></footer>
+<footer><p>Krikbuzz Live · Real fixtures via CricketData.org · Demo match simulator</p><p>Shortcuts: 1–6 tabs · S share · T theme</p></footer>
 
 <nav id="bottom-nav" aria-label="Sections">
   <button data-tab="tab-live" class="on"><span>●</span>Live</button>
-  <button data-tab="tab-commentary"><span>≡</span>Balls</button>
+  <button data-tab="tab-commentary"><span>≡</span>Commentary</button>
+  <button data-tab="tab-analyst"><span>▦</span>Analyst</button>
   <button data-tab="tab-predictions"><span>◎</span>Predict</button>
   <button data-tab="tab-chat"><span>✦</span>Chat</button>
   <button data-tab="tab-ask"><span>?</span>Ask AI</button>

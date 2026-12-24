@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v12 client: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v13 client: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -81,7 +81,7 @@ tabs.forEach((tab, i) => {
 /* ---------- match browser: every match, every format ---------- */
 const fmtLabel = (f) => ({ TEST: 'Test', T20: 'T20', ODI: 'ODI' })[String(f || '').toUpperCase()] || (f || 'Match');
 function matchScoreLine(m) {
-  if (m.source === 'simulator' && m.scoreboard?.lastSeq) {
+  if (m.source !== 'live-api' && m.scoreboard?.lastSeq) {
     const sb = m.scoreboard;
     return `${sb.battingTeam} ${sb.runs}/${sb.wickets} (${sb.overs} ov) · innings ${sb.innings}`;
   }
@@ -91,14 +91,14 @@ function matchScoreLine(m) {
 function teamRows(m) {
   const rows = [m.teamA, m.teamB].filter(Boolean).map((team, i) => {
     let score = '';
-    if (m.source === 'simulator') {
+    if (m.source !== 'live-api') {
       const inn = (m.inningsScores || []).filter((x) => x.team === team).pop();
       if (inn) score = `${inn.runs}/${inn.wickets} <small>(${inn.overs} ov)</small>`;
     } else {
       const inn = (m.innings || []).filter((x) => x.inning.toLowerCase().startsWith(team.toLowerCase())).pop();
       if (inn) score = `${inn.runs}/${inn.wickets}${inn.overs ? ` <small>(${esc(inn.overs)} ov)</small>` : ''}`;
     }
-    const batting = m.source === 'simulator'
+    const batting = m.source !== 'live-api'
       ? m.scoreboard?.battingTeam === team
       : (m.innings || []).length && (m.innings[m.innings.length - 1].inning.toLowerCase().startsWith(team.toLowerCase()));
     return `<span class="team-row${batting && m.status === 'live' ? ' batting' : ''}">
@@ -109,7 +109,7 @@ function teamRows(m) {
   return rows.join('');
 }
 function isToday(m) {
-  if (m.source === 'simulator' || m.status === 'live') return true;
+  if (m.source !== 'live-api' || m.status === 'live') return true;
   if (!m.date) return false;
   const d = new Date(m.date), now = new Date();
   return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
@@ -168,7 +168,7 @@ function renderBrowser(animate = false) {
         ${teamRows(m)}
         <span class="mc-line">${esc(line)}</span>
         <span class="mc-meta">${esc([m.venue, m.date ? new Date(m.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(' · '))}</span>
-        <span class="mc-open" aria-hidden="true">${m.id === currentMatchId ? 'Viewing' : 'Open match'} →</span>
+        <span class="mc-open" aria-hidden="true">${m.id === currentMatchId ? 'Viewing' : m.source === 'live-api' ? 'Open · simulated ball-by-ball inside' : 'Open match'} →</span>
       </button></li>`; }).join('')}</ul>`).join('');
   document.querySelectorAll('.match-card').forEach((b) =>
     b.addEventListener('click', () => openMatch(b.dataset.match)));
@@ -185,9 +185,10 @@ async function refreshMatches() {
       ? `Real fixtures updated ${new Date(data.liveData.lastUpdated).toLocaleTimeString()}${data.liveData.stale ? ' (stale cache)' : ''} · ${data.liveData.message || ''}`
       : (data.liveData?.message || '');
     const cur = allMatches.find((m) => m.id === currentMatchId);
-    if (cur && cur.source === 'simulator') { currentMatch = cur; renderHeroMeta(); }
+    if (cur && cur.source !== 'live-api') { currentMatch = cur; renderHeroMeta(); }
     renderBrowser(!matchesLoaded); matchesLoaded = true;
     if (hashMatch.startsWith('live-')) openMatch(hashMatch, { scroll: false });
+    if (hashMatch.startsWith('simcomp-') && !allMatches.some((m) => m.id === hashMatch)) openCompanionById(hashMatch);
   } catch {
     $('match-browser')?.setAttribute('aria-busy', 'false');
     $('match-ticker')?.setAttribute('aria-busy', 'false');
@@ -198,7 +199,9 @@ async function refreshMatches() {
 function renderHeroMeta() {
   if (!currentMatch) return;
   $('score-h').innerHTML = `${esc(currentMatch.teamA)} <span class="vs">vs</span> ${esc(currentMatch.teamB)}`;
-  $('hero-eyebrow').innerHTML = `${esc(fmtLabel(currentMatch.format))} · ${esc(currentMatch.venue || '')} · <span class="badge badge-demo">DEMO SIMULATOR</span>`;
+  const badge = currentMatch.source === 'simulator-companion'
+    ? 'SIMULATED COMPANION · NOT THE REAL SCORE' : 'DEMO SIMULATOR';
+  $('hero-eyebrow').innerHTML = `${esc(fmtLabel(currentMatch.format))} · ${esc(currentMatch.venue || '')} · <span class="badge badge-demo">${badge}</span>`;
   if ($('poll-a')) $('poll-a').textContent = currentMatch.teamA;
   if ($('poll-b')) $('poll-b').textContent = currentMatch.teamB;
 }
@@ -227,9 +230,32 @@ function openRealMatch(m, opts = {}) {
     ${m.date ? ` · ${esc(new Date(m.date).toLocaleString())}` : ''}</p>
     ${innings}
     ${m.statusText ? `<p class="equation">${esc(m.statusText)}</p>` : ''}
-    <p class="muted small">Real fixture from CricketData.org, refreshed on a quota-safe cache (about every 15 minutes on the free tier) — so this is innings-level, not ball-by-ball. For ball-by-ball play, predictions, chat and Ask AI, open a simulator match above.</p>`;
+    <div class="sim-cta">
+      <button id="sim-companion-btn" type="button">▶ Watch simulated ball-by-ball</button>
+      <p class="muted small"><b>Every match has a simulator.</b> The real score above is innings-level (CricketData, refreshed about every 15 minutes). The companion generates ball-by-ball play for these teams — clearly labelled simulated, never the real score — with predictions, chat, poll and Ask AI.</p>
+    </div>`;
+  $('sim-companion-btn')?.addEventListener('click', () => openSimulatorForReal(m));
   renderBrowser();
   if (opts.scroll !== false) el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+}
+async function openSimulatorForReal(m) {
+  const btn = $('sim-companion-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Starting simulator…'; }
+  try {
+    const { match } = await api(`/api/matches/${encodeURIComponent(m.id)}/simulator`);
+    if (!allMatches.some((x) => x.id === match.id)) allMatches.unshift(match);
+    openMatch(match.id);
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = '▶ Watch simulated ball-by-ball'; }
+    $('matches-status').textContent = `Simulator could not start: ${e.message}`;
+  }
+}
+async function openCompanionById(id) {
+  try {
+    const { match } = await api(`/api/matches/${encodeURIComponent(id)}/simulator`);
+    if (!allMatches.some((x) => x.id === match.id)) allMatches.unshift(match);
+    openMatch(match.id, { scroll: false });
+  } catch { /* demo simulator stays live */ }
 }
 $('real-back')?.addEventListener('click', () => {
   $('real-detail').hidden = true;
@@ -309,8 +335,12 @@ function renderInsights(ins, momentum) {
     ['Top bowler', ins.topBowler ? ins.topBowler.name : '—', ins.topBowler ? `${ins.topBowler.wickets} wkts` : 'no wickets yet'],
     ['Boundaries', ins.boundaries, 'fours + sixes'],
   ];
-  $('stat-grid').innerHTML = cards.map(([k, v, s]) =>
-    `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+  const statHtml = ([k, v, s]) =>
+    `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`;
+  // Essentials upfront (target/projected, run rate, partnership);
+  // top scorer/bowler/boundaries are Analyst-mode detail.
+  $('stat-grid').innerHTML = cards.slice(0, 3).map(statHtml).join('');
+  const det = $('detailed-stats'); if (det) det.innerHTML = cards.slice(3).map(statHtml).join('');
   const eq = $('equation');
   if (eq) {
     if (ins.target && ins.needed > 0) {
@@ -644,7 +674,7 @@ function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const ws = new WebSocket(`${proto}://${location.host}/ws?matchId=${encodeURIComponent(currentMatchId)}&since=${lastSeq}`);
   wsRef = ws;
-  ws.onopen = () => { if (tokenAtStart === wsToken) setConn(`Live · ${currentMatch ? fmtLabel(currentMatch.format) + ' simulator' : 'simulator'}`, 'live'); };
+  ws.onopen = () => { if (tokenAtStart === wsToken) setConn(`Live · ${currentMatch ? fmtLabel(currentMatch.format) + (currentMatch.source === 'simulator-companion' ? ' simulated companion' : ' simulator') : 'simulator'}`, 'live'); };
   ws.onmessage = (ev) => {
     if (tokenAtStart !== wsToken) return;
     const msg = JSON.parse(ev.data);

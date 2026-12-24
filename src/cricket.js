@@ -36,6 +36,13 @@ const MATCHES = [
   { id: 'sim-test-eng-nz', source: 'simulator', title: 'England vs New Zealand', venue: "Lord's, London", format: 'TEST', series: 'Simulator Test Championship', descriptor: '1st Test', shortA: 'ENG', shortB: 'NZ', teamA: 'England', teamB: 'New Zealand', status: 'live', statusText: 'Demo simulator match — 90-over innings cap, not a real fixture' },
 ];
 const MAX_OVERS = 20; // T20 default, kept for contract/back-compat
+/** XI for any team: named squads for simulator fixtures, generated roles for
+ *  real teams in a simulated companion (never claimed as real players). */
+function squadFor(team) {
+  if (TEAMS[team]) return TEAMS[team];
+  const short = String(team || 'Team').split(/\s+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase() || 'TM';
+  return squad(short);
+}
 const matchById = (id) => MATCHES.find((m) => m.id === id) || null;
 
 /** Weighted outcome for one delivery. Returns {runs, extra, wicket, legal}.
@@ -113,4 +120,4 @@ function predictionOpen(sb, innings, over) {
   if (over > sb.currentOver) return true;
   return over === sb.currentOver && sb.ballsInOver === 0;
 }
-module.exports = { TEAMS, MATCHES, MAX_OVERS, FORMATS, formatOf, matchById, randomOutcome, isLegal, scoreboard, BUCKETS, bucketForRuns, predictionPoints, predictionOpen };
+module.exports = { TEAMS, squadFor, MATCHES, MAX_OVERS, FORMATS, formatOf, matchById, randomOutcome, isLegal, scoreboard, BUCKETS, bucketForRuns, predictionPoints, predictionOpen };

@@ -456,3 +456,11 @@ html[data-theme=dark] .team-badge{background:hsl(var(--badge-hue,210) 35% 20%);
 .search input{transition:border-color .2s,box-shadow .25s var(--ease)}
 .search input:focus{box-shadow:0 0 0 3px rgba(185,122,6,.18)}
 @media(hover:none){.match-card:hover{transform:none}.match-card:hover .mc-open{transform:none}}
+
+/* v13 essentials-first + Analyst/Commentator modes + simulator companion */
+.hero-simple{grid-template-columns:1fr}
+.mode-note{margin:-.2rem 0 1rem;max-width:62ch}
+.sim-cta{margin-top:1rem;padding:1rem;border:1px solid var(--border,#e5ddc8);border-radius:16px;background:var(--surface,#fff)}
+.sim-cta button{font-size:1rem;padding:.7rem 1.1rem;border-radius:999px}
+.sim-cta p{margin:.6rem 0 0}
+#panel-commentary .pitch-wrap{margin:0 auto;max-width:320px}

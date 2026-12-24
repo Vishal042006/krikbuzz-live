@@ -26,7 +26,34 @@ function createApp(options = {}) {
   const clients = new Set(); // {ws, matchId}
   const chatTimes = new Map(); // userId -> [timestamps]
   const matchBalls = (id) => store.data.balls.filter((b) => b.matchId === id);
-  const findMatch = (id) => cricket.MATCHES.find((m) => m.id === id);
+  // v13: a simulated ball-by-ball companion for EVERY real match. Created on
+  // first open (so we never simulate 25 unseen fixtures), persisted so its
+  // balls/predictions/chat survive restarts, and labelled everywhere as
+  // simulated — it is never presented as the real score.
+  store.data.companions = store.data.companions || [];
+  const findMatch = (id) => cricket.MATCHES.find((m) => m.id === id)
+    || store.data.companions.find((m) => m.id === id);
+  const simulatorIdFor = (realId) => `simcomp-${realId}`;
+  function companionFor(real) {
+    const id = simulatorIdFor(real.id);
+    let comp = store.data.companions.find((m) => m.id === id);
+    const format = cricket.FORMATS[String(real.format || '').toUpperCase()]
+      ? String(real.format).toUpperCase() : 'T20';
+    if (!comp) {
+      comp = { id, source: 'simulator-companion', companionFor: real.id,
+        title: real.title, venue: real.venue || '', format,
+        series: real.series || 'Simulated companion', descriptor: real.descriptor || '',
+        shortA: real.shortA || '', shortB: real.shortB || '',
+        teamA: real.teamA || 'Team A', teamB: real.teamB || 'Team B',
+        status: 'live', realStatus: real.status,
+        statusText: 'Simulated ball-by-ball companion — generated play, not the real score' };
+      store.data.companions.push(comp);
+      if (store.data.companions.length > 40) store.data.companions = store.data.companions.slice(-40);
+      store.save();
+      simulateBall(id); // first ball immediately, so the score is never blank
+    }
+    return comp;
+  }
 
   // G1: local fan-out always; optional Redis pub/sub mirrors every event to
   // other hub instances (REDIS_URL). Remote events deliver locally only.
@@ -92,8 +119,8 @@ function createApp(options = {}) {
       matchId, seq: store.nextSeq(matchId), epoch, innings,
       over: Math.floor(legalBefore / 6), ballInOver: (legalBefore % 6) + 1,
       battingTeam, bowlingTeam,
-      batter: cricket.TEAMS[battingTeam][Math.min(wicketsBefore + (legalBefore % 2), 10)],
-      bowler: cricket.TEAMS[bowlingTeam][6 + (Math.floor(legalBefore / 6) % 5)],
+      batter: cricket.squadFor(battingTeam)[Math.min(wicketsBefore + (legalBefore % 2), 10)],
+      bowler: cricket.squadFor(bowlingTeam)[6 + (Math.floor(legalBefore / 6) % 5)],
       runs: outcome.runs, extra: outcome.extra, wicket: outcome.wicket, legal: outcome.legal,
       timestamp: new Date().toISOString(), commentary: '',
     };
@@ -200,20 +227,40 @@ function createApp(options = {}) {
       return { ...m, source: 'simulator', scoreboard: sb, inningsScores };
     });
     const live = await liveData.refresh();
-    res.json({ matches: [...demo, ...live.matches],
+    const real = live.matches.map((m) => ({ ...m, hasSimulator: true, simulatorId: simulatorIdFor(m.id) }));
+    res.json({ matches: [...demo, ...real],
       liveData: { configured: live.configured, status: live.status, message: live.message,
         lastUpdated: live.lastUpdated, stale: live.stale } });
   });
 
   // Full view for ANY match: simulator (with scoreboard) or real fixture
   // (from the shared CricketData cache — no extra upstream call).
+  // Simulated companion for any match: fixtures return themselves, real
+  // matches get (or reuse) their labelled ball-by-ball companion.
+  app.get('/api/matches/:id/simulator', async (req, res) => {
+    const existing = findMatch(req.params.id);
+    if (existing) return res.json({ match: { ...existing,
+      scoreboard: cricket.scoreboard(matchBalls(existing.id), existing) },
+      note: existing.source === 'simulator-companion'
+        ? 'Simulated ball-by-ball companion — generated play, not the real score.' : 'Simulator fixture.' });
+    const live = await liveData.refresh();
+    const real = live.matches.find((m) => m.id === req.params.id);
+    if (!real) return res.status(404).json({ error: 'match not found' });
+    const comp = companionFor(real);
+    return res.json({ match: { ...comp, scoreboard: cricket.scoreboard(matchBalls(comp.id), comp) },
+      realMatch: real,
+      note: 'Simulated ball-by-ball companion — generated play, not the real score. The real innings score stays on the match card.' });
+  });
+
   app.get('/api/matches/:id', async (req, res) => {
     const sim = findMatch(req.params.id);
-    if (sim) return res.json({ match: { ...sim, source: 'simulator',
+    if (sim) return res.json({ match: { ...sim,
+      source: sim.source === 'simulator-companion' ? 'simulator-companion' : 'simulator',
+      hasSimulator: true, simulatorId: sim.id,
       scoreboard: cricket.scoreboard(matchBalls(sim.id), sim) } });
     const live = await liveData.refresh();
     const real = live.matches.find((m) => m.id === req.params.id);
-    if (real) return res.json({ match: real, liveData: { status: live.status,
+    if (real) return res.json({ match: { ...real, hasSimulator: true, simulatorId: simulatorIdFor(real.id) }, liveData: { status: live.status,
       message: live.message, lastUpdated: live.lastUpdated, stale: live.stale } });
     return res.status(404).json({ error: 'match not found' });
   });
@@ -343,11 +390,12 @@ function createApp(options = {}) {
   function startSimulator(intervalMs = Number(process.env.SIMULATOR_INTERVAL_MS || 2500)) {
     if (timer) return timer;
     for (const m of cricket.MATCHES) simulateBall(m.id); // every format live from boot
-    timer = setInterval(() => { for (const m of cricket.MATCHES) simulateBall(m.id); }, intervalMs);
+    const tickAll = () => { for (const m of [...cricket.MATCHES, ...store.data.companions]) simulateBall(m.id); };
+    timer = setInterval(tickAll, intervalMs);
     timer.unref?.();
     return timer;
   }
-  return { app, server, store, simulateBall, startSimulator, leaderboard, liveData,
+  return { app, server, store, simulateBall, startSimulator, leaderboard, liveData, companionFor,
     startLiveData: () => liveData.start(),
     bus,
     stop: () => { if (timer) clearInterval(timer); liveData.stop(); bus.close(); for (const c of clients) c.ws.close(); } };
