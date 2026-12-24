@@ -262,7 +262,7 @@ function renderWagon() {
     const a = shotAngle(b);
     const len = b.wicket ? R * .3 : R * (0.35 + b.runs * 0.105);
     const x = cx + Math.cos(a) * len, y = cy + Math.sin(a) * len;
-    const col = b.wicket ? '#fb4d6d' : b.runs === 6 ? '#c084fc' : b.runs === 4 ? '#38bdf8' : '#10d9a3';
+    const col = b.wicket ? '#fb4d6d' : b.runs === 6 ? '#d97706' : b.runs === 4 ? '#38bdf8' : '#10d9a3';
     g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="${b.runs >= 4 ? 2.4 : 1.4}" opacity=".8"/>
           <circle cx="${x}" cy="${y}" r="${b.runs >= 4 ? 4 : 2.6}" fill="${col}"/>`;
   }
@@ -387,7 +387,7 @@ function confettiBurst(isWicket) {
   if (reducedMotion) return;
   const cv = $('confetti'), ctx = cv.getContext('2d');
   cv.width = innerWidth; cv.height = innerHeight;
-  const cols = isWicket ? ['#fb4d6d', '#e8c15a', '#fff8e1'] : ['#e8c15a', '#10d9a3', '#ffe9a8', '#c084fc'];
+  const cols = isWicket ? ['#fb4d6d', '#e8c15a', '#fff8e1'] : ['#e8c15a', '#10d9a3', '#ffe9a8', '#d97706'];
   const parts = Array.from({ length: 90 }, () => ({
     x: innerWidth / 2 + (Math.random() - .5) * innerWidth * .5, y: innerHeight * .32,
     vx: (Math.random() - .5) * 11, vy: -Math.random() * 11 - 4,
@@ -716,7 +716,7 @@ $('share-btn')?.addEventListener('click', async () => {
   const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
   const c = cv.getContext('2d');
   const g = c.createLinearGradient(0,0,1080,1350);
-  g.addColorStop(0,'#020b14'); g.addColorStop(.55,'#041a12'); g.addColorStop(1,'#0a3d2c');
+  g.addColorStop(0,'#14324f'); g.addColorStop(1,'#14324f');
   c.fillStyle = g; c.fillRect(0,0,1080,1350);
   c.fillStyle = '#e8c15a'; c.font = '900 54px system-ui'; c.fillText('KRIKBUZZ LIVE', 70, 130);
   c.fillStyle = '#9db8ad'; c.font = '600 34px system-ui';
