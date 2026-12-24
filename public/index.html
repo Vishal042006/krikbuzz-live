@@ -30,7 +30,7 @@
 <main id="swipe-zone">
   <nav class="ticker" aria-label="Matches ticker">
     <span class="ticker-label">MATCHES</span>
-    <div id="match-ticker" class="ticker-track"></div>
+    <div id="match-ticker" class="ticker-track" aria-busy="true"><span class="ticker-skeleton skeleton" aria-hidden="true"></span><span class="ticker-skeleton skeleton" aria-hidden="true"></span><span class="ticker-skeleton skeleton" aria-hidden="true"></span></div>
   </nav>
 
   <section class="browser glass" aria-labelledby="browser-h">
@@ -54,7 +54,9 @@
       <button class="chip-filter" data-filter="live-api">Real</button>
       <button class="chip-filter" data-filter="simulator">Simulator</button>
     </div>
-    <div id="match-browser" aria-label="All matches, grouped by series"></div>
+    <div id="match-browser" aria-label="All matches, grouped by series" aria-busy="true">
+      <ul class="match-grid skeleton-grid" aria-hidden="true"><li><div class="match-card skeleton-card"><span class="skeleton sk-line w40"></span><span class="skeleton sk-line w80"></span><span class="skeleton sk-line w80"></span><span class="skeleton sk-line w60"></span></div></li><li><div class="match-card skeleton-card"><span class="skeleton sk-line w40"></span><span class="skeleton sk-line w80"></span><span class="skeleton sk-line w80"></span><span class="skeleton sk-line w60"></span></div></li><li><div class="match-card skeleton-card"><span class="skeleton sk-line w40"></span><span class="skeleton sk-line w80"></span><span class="skeleton sk-line w80"></span><span class="skeleton sk-line w60"></span></div></li><li><div class="match-card skeleton-card"><span class="skeleton sk-line w40"></span><span class="skeleton sk-line w80"></span><span class="skeleton sk-line w80"></span><span class="skeleton sk-line w60"></span></div></li></ul>
+    </div>
     <p id="real-updated" class="muted small"></p>
   </section>
 

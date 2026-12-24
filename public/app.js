@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v11 client: match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v12 client: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -21,6 +21,9 @@ let ballHistory = []; // current epoch, both innings, for wagon/manhattan/worm
 let displayedRuns = null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastUpdateAt = 0;
+let matchesLoaded = false;
+const prevCardScores = new Map();
+const badgeHue = (name) => [...String(name || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 function announce(text) { const el = $('sr-announcer'); if (el) { el.textContent = ''; requestAnimationFrame(() => { el.textContent = text; }); } }
 function renderFreshness() {
   const el = $('score-updated'); if (!el || !lastUpdateAt) return;
@@ -99,7 +102,7 @@ function teamRows(m) {
       ? m.scoreboard?.battingTeam === team
       : (m.innings || []).length && (m.innings[m.innings.length - 1].inning.toLowerCase().startsWith(team.toLowerCase()));
     return `<span class="team-row${batting && m.status === 'live' ? ' batting' : ''}">
-      <span class="team-badge">${esc(i === 0 ? (m.shortA || '') : (m.shortB || ''))}</span>
+      <span class="team-badge" style="--badge-hue:${badgeHue(team)}">${esc(i === 0 ? (m.shortA || '') : (m.shortB || ''))}</span>
       <span class="team-name">${esc(team)}${batting && m.status === 'live' ? ' *' : ''}</span>
       <span class="team-score">${score || '—'}</span></span>`;
   });
@@ -113,6 +116,7 @@ function isToday(m) {
 }
 function renderTicker() {
   const el = $('match-ticker'); if (!el) return;
+  el.setAttribute('aria-busy', 'false');
   const order = { live: 0, upcoming: 1, completed: 2 };
   const list = [...allMatches].sort((a, b) => (order[a.status] - order[b.status])).slice(0, 14);
   el.innerHTML = list.map((m) => `<button type="button" class="ticker-item${m.id === currentMatchId ? ' selected' : ''}"
@@ -121,7 +125,7 @@ function renderTicker() {
   el.querySelectorAll('.ticker-item').forEach((b) =>
     b.addEventListener('click', () => openMatch(b.dataset.match)));
 }
-function renderBrowser() {
+function renderBrowser(animate = false) {
   renderTicker();
   const q = ($('match-search')?.value || '').toLowerCase().trim();
   const list = allMatches.filter((m) => {
@@ -135,8 +139,9 @@ function renderBrowser() {
     const hay = `${m.title} ${m.series || ''} ${m.teamA || ''} ${m.teamB || ''} ${m.venue || ''} ${m.format || ''}`.toLowerCase();
     return okStatus && okFilter && (!q || hay.includes(q));
   });
+  $('match-browser').setAttribute('aria-busy', 'false');
   if (!list.length) {
-    $('match-browser').innerHTML = '<p class="muted browser-empty">No matches here right now. Try “All”.</p>';
+    $('match-browser').innerHTML = '<div class="browser-empty empty-state"><strong>No matches here right now</strong><span>Try “All”, another format, or clear the search.</span></div>';
     return;
   }
   // Cricbuzz/ESPN grouping: series heading, then its matches.
@@ -146,19 +151,25 @@ function renderBrowser() {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m);
   }
+  let cardIndex = 0;
   $('match-browser').innerHTML = [...groups.entries()].map(([series, ms]) => `
     <h3 class="series-head">${esc(series)}</h3>
-    <ul class="match-grid">${ms.map((m) => `<li>
-      <button type="button" class="match-card${m.id === currentMatchId ? ' selected' : ''}" data-match="${esc(m.id)}"
-        aria-label="Open ${esc(m.title)}">
+    <ul class="match-grid">${ms.map((m) => {
+      const line = m.statusText && m.source === 'live-api' ? m.statusText : matchScoreLine(m);
+      const flashed = prevCardScores.has(m.id) && prevCardScores.get(m.id) !== line;
+      prevCardScores.set(m.id, line);
+      return `<li>
+      <button type="button" class="match-card${m.id === currentMatchId ? ' selected' : ''}${animate ? ' card-in' : ''}${flashed ? ' score-flash' : ''}" data-match="${esc(m.id)}" data-status="${esc(m.status || '')}"
+        style="--i:${Math.min(cardIndex++, 11)}" aria-label="Open ${esc(m.title)}" aria-current="${m.id === currentMatchId ? 'true' : 'false'}">
         <span class="mc-top"><span class="badge ${m.source === 'live-api' ? 'badge-live' : 'badge-demo'}">${m.source === 'live-api' ? 'REAL' : 'SIMULATOR'}</span>
         <span class="badge">${esc(fmtLabel(m.format))}</span>
         ${m.descriptor ? `<span class="mc-desc">${esc(m.descriptor)}</span>` : ''}
         <span class="mc-status ${esc(m.status)}">${m.status === 'live' ? '● LIVE' : esc(String(m.status || '').toUpperCase())}</span></span>
         ${teamRows(m)}
-        <span class="mc-line">${esc(m.statusText && m.source === 'live-api' ? m.statusText : matchScoreLine(m))}</span>
+        <span class="mc-line">${esc(line)}</span>
         <span class="mc-meta">${esc([m.venue, m.date ? new Date(m.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(' · '))}</span>
-      </button></li>`).join('')}</ul>`).join('');
+        <span class="mc-open" aria-hidden="true">${m.id === currentMatchId ? 'Viewing' : 'Open match'} →</span>
+      </button></li>`; }).join('')}</ul>`).join('');
   document.querySelectorAll('.match-card').forEach((b) =>
     b.addEventListener('click', () => openMatch(b.dataset.match)));
 }
@@ -175,9 +186,12 @@ async function refreshMatches() {
       : (data.liveData?.message || '');
     const cur = allMatches.find((m) => m.id === currentMatchId);
     if (cur && cur.source === 'simulator') { currentMatch = cur; renderHeroMeta(); }
-    renderBrowser();
+    renderBrowser(!matchesLoaded); matchesLoaded = true;
     if (hashMatch.startsWith('live-')) openMatch(hashMatch, { scroll: false });
   } catch {
+    $('match-browser')?.setAttribute('aria-busy', 'false');
+    $('match-ticker')?.setAttribute('aria-busy', 'false');
+    if (!matchesLoaded) $('match-browser').innerHTML = '<div class="browser-empty empty-state"><strong>Matches could not load</strong><span>The simulator below is still live — the list retries automatically.</span></div>';
     $('matches-status').textContent = 'Match list unreachable right now — the simulator below is still live.';
   }
 }
@@ -230,22 +244,22 @@ function switchSimulator(m) {
   seen = new Set(); ballHistory = []; state = null; displayedRuns = null;
   $('feed').innerHTML = '<li class="muted">Waiting for the first ball…</li>';
   $('chat').innerHTML = '<li class="muted">No messages yet. Say hello!</li>';
-  $('scoreboard').innerHTML = '<p class="muted">Loading live score…</p>';
+  $('scoreboard').innerHTML = '<div class="skeleton sk-score" aria-hidden="true"></div><p class="muted">Loading live score…</p>';
   renderHeroMeta(); renderBrowser();
   loadHistory(); refreshLeaderboard(); refreshPoll(); refreshSummary(); refreshInsights();
   api(`/api/matches/${currentMatchId}/chat`).then(({ messages }) => messages.forEach(addChat)).catch(() => {});
   connect();
 }
-$('match-search')?.addEventListener('input', renderBrowser);
+$('match-search')?.addEventListener('input', () => renderBrowser());
 document.querySelectorAll('.chip-filter').forEach((b) => b.addEventListener('click', () => {
   matchFilter = b.dataset.filter;
   document.querySelectorAll('.chip-filter').forEach((x) => x.classList.toggle('on', x === b));
-  renderBrowser();
+  renderBrowser(true);
 }));
 document.querySelectorAll('.status-tab').forEach((b) => b.addEventListener('click', () => {
   statusFilter = b.dataset.status;
   document.querySelectorAll('.status-tab').forEach((x) => x.classList.toggle('on', x === b));
-  renderBrowser();
+  renderBrowser(true);
 }));
 
 /* ---------- hero scoreboard + insights ---------- */

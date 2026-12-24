@@ -390,3 +390,69 @@ html[data-theme=dark] .ticker{background:#0a141f;border:1px solid var(--line)}
 .team-score small{color:var(--muted);font-weight:650}
 .mc-line{color:var(--emerald);font-weight:750;font-size:.88rem}
 .match-card .mc-title{display:none}
+
+/* v12 polish — animated match cards, skeletons, score motion (clean/professional) */
+:root{--card-shadow:0 2px 10px rgba(20,50,79,.06);--card-shadow-hover:0 14px 34px rgba(20,50,79,.14)}
+html[data-theme=dark]{--card-shadow:0 2px 10px rgba(0,0,0,.25);--card-shadow-hover:0 16px 36px rgba(0,0,0,.45)}
+.match-card{position:relative;overflow:hidden;box-shadow:var(--card-shadow);
+  transition:transform .25s var(--ease),border-color .25s,box-shadow .25s var(--ease),background .25s}
+.match-card::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--line-strong);
+  transform:scaleX(.35);transform-origin:left;transition:transform .35s var(--ease),background .25s}
+.match-card[data-status=live]::before{background:var(--red)}
+.match-card[data-status=upcoming]::before{background:var(--blue)}
+.match-card[data-status=completed]::before{background:var(--faint)}
+.match-card:hover{transform:translateY(-4px);box-shadow:var(--card-shadow-hover);border-color:var(--line-strong)}
+.match-card:hover::before,.match-card.selected::before{transform:scaleX(1)}
+.match-card:active{transform:translateY(-1px) scale(.99)}
+.match-card:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.match-card.selected{background:var(--surface);border-color:var(--emerald);
+  box-shadow:0 0 0 1px var(--emerald),var(--card-shadow)}
+.match-card.card-in{animation:cardIn .5s var(--ease) both;animation-delay:calc(var(--i,0)*45ms)}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.match-card.score-flash{animation:scoreFlash 1.4s var(--ease)}
+@keyframes scoreFlash{0%{box-shadow:0 0 0 2px var(--gold),var(--card-shadow-hover)}100%{box-shadow:var(--card-shadow)}}
+.match-card.score-flash .mc-line{animation:linePop .6s var(--ease)}
+@keyframes linePop{35%{transform:scale(1.03);color:var(--gold)}}
+.mc-line{display:block;transition:color .3s}
+.mc-open{margin-top:6px;padding-top:9px;border-top:1px solid var(--line);
+  color:var(--faint);font-size:.78rem;font-weight:800;letter-spacing:.04em;
+  transition:color .2s,transform .25s var(--ease)}
+.match-card:hover .mc-open,.match-card.selected .mc-open{color:var(--emerald);transform:translateX(3px)}
+.mc-status.live{display:inline-flex;align-items:center;gap:5px}
+.team-badge{background:hsl(var(--badge-hue,210) 45% 92%);border-color:hsl(var(--badge-hue,210) 35% 78%);
+  color:hsl(var(--badge-hue,210) 55% 30%);transition:transform .25s var(--ease)}
+html[data-theme=dark] .team-badge{background:hsl(var(--badge-hue,210) 35% 20%);
+  border-color:hsl(var(--badge-hue,210) 30% 34%);color:hsl(var(--badge-hue,210) 70% 82%)}
+.match-card:hover .team-badge{transform:scale(1.06)}
+.team-score{transition:color .3s}
+.match-card:hover .team-score{color:var(--gold)}
+/* ticker polish */
+.ticker-item{transition:background .2s,transform .2s var(--ease)}
+.ticker-item:hover{transform:translateY(-1px)}
+.ticker-item:active{transform:scale(.98)}
+.ticker-skeleton{flex:none;width:150px;height:34px;margin:9px 10px;border-radius:8px;opacity:.5}
+/* skeleton loading */
+.skeleton-card{cursor:default;pointer-events:none;gap:10px;min-height:150px}
+.sk-line{display:block;height:14px;border-radius:7px}
+.sk-line.w40{width:40%}.sk-line.w60{width:60%}.sk-line.w80{width:80%}
+.empty-state{display:flex;flex-direction:column;gap:4px;padding:26px 18px;text-align:center;
+  border:1px dashed var(--line-strong);border-radius:var(--r-sm);color:var(--muted);
+  animation:fade .35s var(--ease)}
+.empty-state strong{color:var(--ink);font-size:1rem}
+/* score + interactive motion */
+.score-big{transform-origin:left center}
+.score-big.bump{animation:bump .5s var(--ease)}
+@keyframes bump{30%{transform:scale(1.035)}60%{transform:scale(.995)}}
+.chip{transition:transform .2s var(--ease),border-color .2s}
+.chip:hover{transform:translateY(-1px);border-color:var(--line-strong)}
+.ball-chip{transition:transform .2s var(--ease)}
+.ball-chip:hover{transform:scale(1.14)}
+.status-tab,.chip-filter{transition:background .25s var(--ease),color .2s,transform .15s var(--ease)}
+.status-tab:active,.chip-filter:active{transform:scale(.96)}
+.card{transition:box-shadow .3s var(--ease)}
+.viz-grid>.card:hover,.panel>.card:hover{box-shadow:var(--card-shadow-hover)}
+.player,.over-card{transition:transform .25s var(--ease),border-color .2s,box-shadow .25s var(--ease)}
+.player:hover,.over-card:hover{transform:translateY(-3px);box-shadow:var(--card-shadow-hover)}
+.search input{transition:border-color .2s,box-shadow .25s var(--ease)}
+.search input:focus{box-shadow:0 0 0 3px rgba(185,122,6,.18)}
+@media(hover:none){.match-card:hover{transform:none}.match-card:hover .mc-open{transform:none}}

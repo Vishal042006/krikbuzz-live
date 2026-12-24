@@ -33,7 +33,7 @@ test('v10 calm design system: flat surfaces, reduced motion, current cache', () 
   assert.match(css, /--surface:/);
   assert.match(css, /prefers-reduced-motion/);
   assert.doesNotMatch(css, /mix-blend-mode/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v11/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v12/);
 });
 
 test('v10 contract intact: health exact, shell served', async () => {
