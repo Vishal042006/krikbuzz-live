@@ -10,6 +10,7 @@ let currentMatchId = hashMatch && !hashMatch.startsWith('live-') ? hashMatch : '
 let currentMatch = null;
 let allMatches = [];
 let matchFilter = 'all';
+let statusFilter = 'all';
 let wsRef = null; let wsToken = 0;
 const seqMap = () => { try { return JSON.parse(localStorage.getItem('krikbuzz-seq-map') || '{}'); } catch { return {}; } };
 let lastSeq = Number(seqMap()[currentMatchId] || 0);
@@ -83,28 +84,81 @@ function matchScoreLine(m) {
   }
   return m.score || m.statusText || 'Score to come';
 }
+/* ESPNcricinfo-style two team rows, score right-aligned. */
+function teamRows(m) {
+  const rows = [m.teamA, m.teamB].filter(Boolean).map((team, i) => {
+    let score = '';
+    if (m.source === 'simulator') {
+      const inn = (m.inningsScores || []).filter((x) => x.team === team).pop();
+      if (inn) score = `${inn.runs}/${inn.wickets} <small>(${inn.overs} ov)</small>`;
+    } else {
+      const inn = (m.innings || []).filter((x) => x.inning.toLowerCase().startsWith(team.toLowerCase())).pop();
+      if (inn) score = `${inn.runs}/${inn.wickets}${inn.overs ? ` <small>(${esc(inn.overs)} ov)</small>` : ''}`;
+    }
+    const batting = m.source === 'simulator'
+      ? m.scoreboard?.battingTeam === team
+      : (m.innings || []).length && (m.innings[m.innings.length - 1].inning.toLowerCase().startsWith(team.toLowerCase()));
+    return `<span class="team-row${batting && m.status === 'live' ? ' batting' : ''}">
+      <span class="team-badge">${esc(i === 0 ? (m.shortA || '') : (m.shortB || ''))}</span>
+      <span class="team-name">${esc(team)}${batting && m.status === 'live' ? ' *' : ''}</span>
+      <span class="team-score">${score || '—'}</span></span>`;
+  });
+  return rows.join('');
+}
+function isToday(m) {
+  if (m.source === 'simulator' || m.status === 'live') return true;
+  if (!m.date) return false;
+  const d = new Date(m.date), now = new Date();
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+}
+function renderTicker() {
+  const el = $('match-ticker'); if (!el) return;
+  const order = { live: 0, upcoming: 1, completed: 2 };
+  const list = [...allMatches].sort((a, b) => (order[a.status] - order[b.status])).slice(0, 14);
+  el.innerHTML = list.map((m) => `<button type="button" class="ticker-item${m.id === currentMatchId ? ' selected' : ''}"
+    data-match="${esc(m.id)}"><b>${esc(m.shortA || m.teamA)} vs ${esc(m.shortB || m.teamB)}</b>
+    <span>${esc(m.status === 'live' ? matchScoreLine(m) : (m.statusText || m.status || ''))}</span></button>`).join('');
+  el.querySelectorAll('.ticker-item').forEach((b) =>
+    b.addEventListener('click', () => openMatch(b.dataset.match)));
+}
 function renderBrowser() {
+  renderTicker();
   const q = ($('match-search')?.value || '').toLowerCase().trim();
   const list = allMatches.filter((m) => {
+    const okStatus = statusFilter === 'all' ? true
+      : statusFilter === 'today' ? isToday(m)
+      : m.status === statusFilter;
     const f = matchFilter;
     const okFilter = f === 'all' ? true
-      : f === 'live' || f === 'completed' ? m.status === f
       : f === 'live-api' || f === 'simulator' ? m.source === f
       : String(m.format || '').toUpperCase() === f;
-    const hay = `${m.title} ${m.teamA || ''} ${m.teamB || ''} ${m.venue || ''} ${m.format || ''}`.toLowerCase();
-    return okFilter && (!q || hay.includes(q));
+    const hay = `${m.title} ${m.series || ''} ${m.teamA || ''} ${m.teamB || ''} ${m.venue || ''} ${m.format || ''}`.toLowerCase();
+    return okStatus && okFilter && (!q || hay.includes(q));
   });
-  $('match-browser').innerHTML = list.length ? list.map((m) => `<li>
-    <button type="button" class="match-card${m.id === currentMatchId ? ' selected' : ''}" data-match="${esc(m.id)}"
-      aria-label="Open ${esc(m.title)}">
-      <span class="mc-top"><span class="badge ${m.source === 'live-api' ? 'badge-live' : 'badge-demo'}">${m.source === 'live-api' ? 'REAL' : 'SIMULATOR'}</span>
-      <span class="badge">${esc(fmtLabel(m.format))}</span>
-      <span class="mc-status ${esc(m.status)}">${m.status === 'live' ? '● LIVE' : esc(String(m.status || '').toUpperCase())}</span></span>
-      <span class="mc-title">${esc(m.title)}</span>
-      <span class="mc-score">${esc(matchScoreLine(m))}</span>
-      <span class="mc-meta">${esc([m.venue, m.date ? new Date(m.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''].filter(Boolean).join(' · '))}</span>
-    </button></li>`).join('')
-    : '<li class="muted browser-empty">No matches match that search/filter. Try “All”.</li>';
+  if (!list.length) {
+    $('match-browser').innerHTML = '<p class="muted browser-empty">No matches here right now. Try “All”.</p>';
+    return;
+  }
+  // Cricbuzz/ESPN grouping: series heading, then its matches.
+  const groups = new Map();
+  for (const m of list) {
+    const key = m.series || (m.source === 'simulator' ? 'Simulator' : `${fmtLabel(m.format)} matches`);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(m);
+  }
+  $('match-browser').innerHTML = [...groups.entries()].map(([series, ms]) => `
+    <h3 class="series-head">${esc(series)}</h3>
+    <ul class="match-grid">${ms.map((m) => `<li>
+      <button type="button" class="match-card${m.id === currentMatchId ? ' selected' : ''}" data-match="${esc(m.id)}"
+        aria-label="Open ${esc(m.title)}">
+        <span class="mc-top"><span class="badge ${m.source === 'live-api' ? 'badge-live' : 'badge-demo'}">${m.source === 'live-api' ? 'REAL' : 'SIMULATOR'}</span>
+        <span class="badge">${esc(fmtLabel(m.format))}</span>
+        ${m.descriptor ? `<span class="mc-desc">${esc(m.descriptor)}</span>` : ''}
+        <span class="mc-status ${esc(m.status)}">${m.status === 'live' ? '● LIVE' : esc(String(m.status || '').toUpperCase())}</span></span>
+        ${teamRows(m)}
+        <span class="mc-line">${esc(m.statusText && m.source === 'live-api' ? m.statusText : matchScoreLine(m))}</span>
+        <span class="mc-meta">${esc([m.venue, m.date ? new Date(m.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(' · '))}</span>
+      </button></li>`).join('')}</ul>`).join('');
   document.querySelectorAll('.match-card').forEach((b) =>
     b.addEventListener('click', () => openMatch(b.dataset.match)));
 }
@@ -186,6 +240,11 @@ $('match-search')?.addEventListener('input', renderBrowser);
 document.querySelectorAll('.chip-filter').forEach((b) => b.addEventListener('click', () => {
   matchFilter = b.dataset.filter;
   document.querySelectorAll('.chip-filter').forEach((x) => x.classList.toggle('on', x === b));
+  renderBrowser();
+}));
+document.querySelectorAll('.status-tab').forEach((b) => b.addEventListener('click', () => {
+  statusFilter = b.dataset.status;
+  document.querySelectorAll('.status-tab').forEach((x) => x.classList.toggle('on', x === b));
   renderBrowser();
 }));
 

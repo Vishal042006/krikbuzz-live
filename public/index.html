@@ -28,23 +28,33 @@
 </header>
 
 <main id="swipe-zone">
+  <nav class="ticker" aria-label="Matches ticker">
+    <span class="ticker-label">MATCHES</span>
+    <div id="match-ticker" class="ticker-track"></div>
+  </nav>
+
   <section class="browser glass" aria-labelledby="browser-h">
     <div class="browser-head">
       <div><h2 id="browser-h">Matches</h2><p class="muted small" id="matches-status" role="status">Loading fixtures…</p></div>
       <label class="search"><span class="sr">Search matches</span>
         <input id="match-search" type="search" placeholder="Search team, series, venue…"></label>
     </div>
-    <div class="chips" role="group" aria-label="Filter matches">
-      <button class="chip-filter on" data-filter="all">All</button>
-      <button class="chip-filter" data-filter="live">Live</button>
+    <div class="status-tabs" role="group" aria-label="Match status">
+      <button class="status-tab on" data-status="all">All</button>
+      <button class="status-tab" data-status="live">Live Now</button>
+      <button class="status-tab" data-status="today">Today</button>
+      <button class="status-tab" data-status="upcoming">Upcoming</button>
+      <button class="status-tab" data-status="completed">Results</button>
+    </div>
+    <div class="chips" role="group" aria-label="Filter by format or source">
+      <button class="chip-filter on" data-filter="all">All formats</button>
       <button class="chip-filter" data-filter="T20">T20</button>
       <button class="chip-filter" data-filter="ODI">ODI</button>
       <button class="chip-filter" data-filter="TEST">Test</button>
       <button class="chip-filter" data-filter="live-api">Real</button>
       <button class="chip-filter" data-filter="simulator">Simulator</button>
-      <button class="chip-filter" data-filter="completed">Results</button>
     </div>
-    <ul id="match-browser" class="match-grid" aria-label="All matches"></ul>
+    <div id="match-browser" aria-label="All matches, grouped by series"></div>
     <p id="real-updated" class="muted small"></p>
   </section>
 

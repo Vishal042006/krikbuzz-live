@@ -30,10 +30,10 @@ const TEAMS = {
 /** Simulator fixtures across every format. `demo` stays the default T20 so
  *  existing links, tests and the submission contract keep working. */
 const MATCHES = [
-  { id: 'demo', source: 'simulator', title: 'Chennai Kings vs Mumbai Stars', venue: 'Chepauk, Chennai', format: 'T20', teamA: 'Chennai Kings', teamB: 'Mumbai Stars', status: 'live', statusText: 'Demo simulator match — generated ball by ball, not a real fixture' },
-  { id: 'sim-t20-blr-hyd', source: 'simulator', title: 'Bengaluru Royals vs Hyderabad Suns', venue: 'Chinnaswamy, Bengaluru', format: 'T20', teamA: 'Bengaluru Royals', teamB: 'Hyderabad Suns', status: 'live', statusText: 'Demo simulator match — generated ball by ball, not a real fixture' },
-  { id: 'sim-odi-ind-aus', source: 'simulator', title: 'India vs Australia', venue: 'Wankhede, Mumbai', format: 'ODI', teamA: 'India', teamB: 'Australia', status: 'live', statusText: 'Demo simulator match — generated ball by ball, not a real fixture' },
-  { id: 'sim-test-eng-nz', source: 'simulator', title: 'England vs New Zealand', venue: "Lord's, London", format: 'TEST', teamA: 'England', teamB: 'New Zealand', status: 'live', statusText: 'Demo simulator match — 90-over innings cap, not a real fixture' },
+  { id: 'demo', source: 'simulator', title: 'Chennai Kings vs Mumbai Stars', venue: 'Chepauk, Chennai', format: 'T20', series: 'Krikbuzz Simulator League', descriptor: 'Match 1', shortA: 'CK', shortB: 'MS', teamA: 'Chennai Kings', teamB: 'Mumbai Stars', status: 'live', statusText: 'Demo simulator match — generated ball by ball, not a real fixture' },
+  { id: 'sim-t20-blr-hyd', source: 'simulator', title: 'Bengaluru Royals vs Hyderabad Suns', venue: 'Chinnaswamy, Bengaluru', format: 'T20', series: 'Krikbuzz Simulator League', descriptor: 'Match 2', shortA: 'BR', shortB: 'HS', teamA: 'Bengaluru Royals', teamB: 'Hyderabad Suns', status: 'live', statusText: 'Demo simulator match — generated ball by ball, not a real fixture' },
+  { id: 'sim-odi-ind-aus', source: 'simulator', title: 'India vs Australia', venue: 'Wankhede, Mumbai', format: 'ODI', series: 'Simulator ODI Series', descriptor: '1st ODI', shortA: 'IND', shortB: 'AUS', teamA: 'India', teamB: 'Australia', status: 'live', statusText: 'Demo simulator match — generated ball by ball, not a real fixture' },
+  { id: 'sim-test-eng-nz', source: 'simulator', title: 'England vs New Zealand', venue: "Lord's, London", format: 'TEST', series: 'Simulator Test Championship', descriptor: '1st Test', shortA: 'ENG', shortB: 'NZ', teamA: 'England', teamB: 'New Zealand', status: 'live', statusText: 'Demo simulator match — 90-over innings cap, not a real fixture' },
 ];
 const MAX_OVERS = 20; // T20 default, kept for contract/back-compat
 const matchById = (id) => MATCHES.find((m) => m.id === id) || null;

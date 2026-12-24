@@ -183,8 +183,22 @@ function createApp(options = {}) {
   });
 
   app.get('/api/matches', async (req, res) => {
-    const demo = cricket.MATCHES.map((m) => ({ ...m, source: 'simulator',
-      scoreboard: cricket.scoreboard(matchBalls(m.id), m) }));
+    const demo = cricket.MATCHES.map((m) => {
+      const balls = matchBalls(m.id);
+      const sb = cricket.scoreboard(balls, m);
+      // Per-team innings rows for ESPN-style two-row score cards.
+      const inningsScores = [];
+      for (let inn = 1; inn <= cricket.formatOf(m).innings; inn++) {
+        const cur = balls.filter((b) => b.epoch === sb.epoch && b.innings === inn);
+        if (!cur.length) continue;
+        const legal = cur.filter(cricket.isLegal).length;
+        inningsScores.push({ innings: inn, team: cur[cur.length - 1].battingTeam,
+          runs: cur.reduce((x, b) => x + b.runs, 0),
+          wickets: cur.filter((b) => b.wicket).length,
+          overs: `${Math.floor(legal / 6)}.${legal % 6}` });
+      }
+      return { ...m, source: 'simulator', scoreboard: sb, inningsScores };
+    });
     const live = await liveData.refresh();
     res.json({ matches: [...demo, ...live.matches],
       liveData: { configured: live.configured, status: live.status, message: live.message,

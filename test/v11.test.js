@@ -37,7 +37,7 @@ test('v11 match browser UI: search, format/source filters, full views', () => {
   for (const id of ['match-browser', 'match-search', 'matches-status', 'real-detail', 'real-back', 'match-view']) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
-  for (const f of ['all', 'live', 'T20', 'ODI', 'TEST', 'live-api', 'simulator', 'completed']) {
+  for (const f of ['all', 'T20', 'ODI', 'TEST', 'live-api', 'simulator']) {
     assert.match(html, new RegExp(`data-filter="${f}"`), f);
   }
   const js = pub('app.js');
@@ -73,4 +73,21 @@ test('v11 any match opens: detail endpoint for simulator + real, switchable play
     assert.equal(ins.insights.maxOvers, 50);
     assert.deepEqual(await (await fetch(base + '/api/health')).json(), { status: 'ok' });
   } finally { ctx.stop(); ctx.server.close(); }
+});
+
+test('v11.1 Cricbuzz/ESPN navigation: ticker, status tabs, series grouping', () => {
+  const html = pub('index.html');
+  for (const id of ['match-ticker']) assert.match(html, new RegExp(`id="${id}"`), id);
+  for (const st of ['all', 'live', 'today', 'upcoming', 'completed']) {
+    assert.match(html, new RegExp(`data-status="${st}"`), st);
+  }
+  const js = pub('app.js');
+  assert.match(js, /function renderTicker/);
+  assert.match(js, /function teamRows/);
+  assert.match(js, /series-head/);
+  const m = normalizeMatch({ id: 's1', name: 'India vs Sri Lanka, 3rd ODI, Sri Lanka tour of India 2026',
+    matchType: 'odi', teams: ['India', 'Sri Lanka'], matchStarted: true, score: [] });
+  assert.equal(m.series, 'Sri Lanka tour of India 2026');
+  assert.equal(m.descriptor, '3rd ODI');
+  assert.equal(m.shortA, 'IND');
 });

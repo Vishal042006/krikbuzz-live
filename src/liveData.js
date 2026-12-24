@@ -37,10 +37,24 @@ function normalizeMatch(raw) {
       return `${inning}: ${runs}/${wickets}${overs}`;
     });
   const status = raw.matchEnded ? 'completed' : raw.matchStarted ? 'live' : 'upcoming';
+  // Cricbuzz/ESPNcricinfo-style grouping: CricAPI names read
+  // "Team A vs Team B, 3rd ODI, Series Name" — split descriptor + series.
+  const title = str(raw.name) || teams.join(' vs ') || 'Cricket match';
+  const parts = title.split(',').map((x) => x.trim()).filter(Boolean);
+  const descriptor = parts.length > 2 ? parts[1] : '';
+  const series = parts.length > 2 ? parts.slice(2).join(', ') : (parts[1] || '');
+  const teamInfo = Array.isArray(raw.teamInfo) ? raw.teamInfo : [];
+  const shortOf = (team) => {
+    const info = teamInfo.find((t) => t && str(t.name).toLowerCase() === str(team).toLowerCase());
+    if (info && str(info.shortname)) return str(info.shortname).toUpperCase();
+    const words = str(team).split(/\s+/).filter(Boolean);
+    return (words.length === 1 ? words[0].slice(0, 3) : words.map((w) => w[0]).join('').slice(0, 4)).toUpperCase();
+  };
   return {
     id: `live-${str(raw.id) || str(raw.name)}`,
     source: 'live-api',
-    title: str(raw.name) || teams.join(' vs ') || 'Cricket match',
+    title, series, descriptor,
+    shortA: shortOf(teams[0]), shortB: shortOf(teams[1]),
     teamA: teams[0] || '',
     teamB: teams[1] || '',
     teams,
