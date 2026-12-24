@@ -15,5 +15,5 @@
     "test": "node --test test/*.test.js"
   },
   "type": "commonjs",
-  "version": "14.0.0"
+  "version": "15.0.0"
 }

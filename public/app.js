@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v14 client: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v15 client: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -318,11 +318,11 @@ function renderScore(sb) {
   $('pred-target').dataset.innings = sb.innings;
   $('pred-target').dataset.over = nextOver;
 }
-function ballChip(b) {
+function ballChip(b, isNew) {
   const cls = b.wicket ? 'wicket' : b.runs === 6 ? 'six' : b.runs === 4 ? 'four' : b.runs === 0 && !b.extra ? 'dot' : '';
   const label = b.wicket ? 'W' : b.extra === 'wide' ? 'wd' : b.extra === 'noball' ? 'nb' : String(b.runs);
   const spoken = b.wicket ? 'wicket' : b.extra === 'wide' ? 'wide' : b.extra === 'noball' ? 'no ball' : `${b.runs} run${b.runs === 1 ? '' : 's'}`;
-  return `<span class="ball-chip ${cls}" role="listitem" aria-label="Over ${b.over}.${b.ballInOver}: ${spoken}" title="Over ${b.over}.${b.ballInOver}">${label}</span>`;
+  return `<span class="ball-chip ${cls}${isNew ? ' ball-new' : ''}" role="listitem" aria-label="Over ${b.over}.${b.ballInOver}: ${spoken}" title="Over ${b.over}.${b.ballInOver}">${label}</span>`;
 }
 function renderInsights(ins, momentum) {
   const wp = ins.winProbability;
@@ -331,7 +331,7 @@ function renderInsights(ins, momentum) {
   $('wp-a').textContent = `${state?.battingTeam || 'Batting'} ${batPct}%`;
   $('wp-b').textContent = `${100 - batPct}% ${state?.bowlingTeam || 'Bowling'}`;
   $('wp-basis').textContent = wp.basis || '';
-  $('last10').innerHTML = '<span class="lbl">LAST 10</span>' + ins.last10.map(ballChip).join('');
+  $('last10').innerHTML = '<span class="lbl">LAST 10</span>' + ins.last10.map((b, i) => ballChip(b, i === ins.last10.length - 1)).join('');
   const cards = [
     ins.target ? ['Target', ins.target, `need ${ins.needed} off ${ins.ballsLeft} balls`] : ['Projected', wp.projected ?? '—', wp.basis || ''],
     ins.requiredRate !== null && ins.requiredRate !== undefined
@@ -581,6 +581,8 @@ function animateTrajectory(ball) {
   const ex = 100 + Math.cos(a) * len, ey = 196 + Math.sin(a) * len * 0.72;
   const bx = 100 + (ball.seq % 17) - 8;
   path.setAttribute('d', `M100 52 Q ${bx} 150 100 196 T ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+  label.classList.remove('traj-pop'); void label.getBBox?.();
+  label.classList.add('traj-pop');
   label.textContent = ball.wicket ? 'WICKET!' : ball.runs === 6 ? 'SIX! into the stands' :
     ball.runs === 4 ? 'FOUR! to the rope' : `${ball.runs} run${ball.runs === 1 ? '' : 's'}`;
   if (reducedMotion || !path.getTotalLength) { dot.setAttribute('cx', ex); dot.setAttribute('cy', ey); return; }
@@ -593,13 +595,20 @@ function animateTrajectory(ball) {
   })(t0);
   if (navigator.vibrate && (ball.runs >= 4 || ball.wicket)) navigator.vibrate(ball.wicket ? [40, 30, 40] : 25);
 }
-/* Confetti burst on six (gold/emerald) and wicket (red/gold). */
-function confettiBurst(isWicket) {
+/* Confetti: six / wicket / correct prediction (win) / new badge. */
+function confettiBurst(kind) {
   if (reducedMotion) return;
   const cv = $('confetti'), ctx = cv.getContext('2d');
   cv.width = innerWidth; cv.height = innerHeight;
-  const cols = isWicket ? ['#fb4d6d', '#e8c15a', '#fff8e1'] : ['#e8c15a', '#10d9a3', '#ffe9a8', '#d97706'];
-  const parts = Array.from({ length: 90 }, () => ({
+  const palettes = {
+    wicket: ['#fb4d6d', '#e8c15a', '#fff8e1'],
+    win: ['#35c98a', '#f0b93e', '#ffffff', '#5db3e8'],
+    badge: ['#f0b93e', '#ffe9a8', '#35c98a', '#ffffff'],
+    six: ['#e8c15a', '#10d9a3', '#ffe9a8', '#d97706'],
+  };
+  const cols = palettes[kind === true ? 'wicket' : kind] || palettes.six;
+  const count = kind === 'win' || kind === 'badge' ? 150 : 90;
+  const parts = Array.from({ length: count }, () => ({
     x: innerWidth / 2 + (Math.random() - .5) * innerWidth * .5, y: innerHeight * .32,
     vx: (Math.random() - .5) * 11, vy: -Math.random() * 11 - 4,
     s: Math.random() * 8 + 4, r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3,
@@ -613,7 +622,7 @@ function confettiBurst(isWicket) {
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
       ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
     }
-    if (t - t0 < 1600) requestAnimationFrame(frame);
+    if (t - t0 < (count > 90 ? 2300 : 1600)) requestAnimationFrame(frame);
     else ctx.clearRect(0, 0, cv.width, cv.height);
   })(t0);
 }
@@ -641,8 +650,8 @@ function addBall(ball) {
   feed.querySelector('.muted')?.remove();
   const li = document.createElement('li');
   li.id = `ball-${ball.seq}`;
-  if (ball.wicket) li.className = 'wicket-li';
-  else if (ball.runs >= 4) li.className = 'boundary-li';
+  li.className = 'ball-in' + (ball.wicket ? ' wicket-li' : ball.runs >= 4 ? ' boundary-li' : '');
+  if (!ball.replay && (ball.runs === 6 || ball.wicket)) li.classList.add('ball-big');
   li.innerHTML = `<span class="over-tag">${ball.over}.${ball.ballInOver}</span><span class="comm">${esc(ball.commentary)}</span>`;
   feed.prepend(li);
   while (feed.children.length > 40) feed.lastChild.remove();
@@ -651,7 +660,7 @@ function addBall(ball) {
     legalBalls: Number(ball.scoreAfter.overs.split('.')[0]) * 6 + Number(ball.scoreAfter.overs.split('.')[1]),
     currentOver: Number(ball.scoreAfter.overs.split('.')[0]),
     ballsInOver: Number(ball.scoreAfter.overs.split('.')[1]) });
-  if (!ball.replay) { animateTrajectory(ball); if (ball.runs === 6 || ball.wicket) confettiBurst(ball.wicket); }
+  if (!ball.replay) { animateTrajectory(ball); if (ball.runs === 6 || ball.wicket) confettiBurst(ball.wicket ? 'wicket' : 'six'); }
   if (ball.wicket && !ball.replay) notifyWicket(ball);
   if (!ball.replay && (ball.wicket || ball.runs >= 4)) announce(ball.commentary);
   else if (!ball.replay && ball.legal && ball.ballInOver === 6 && ball.scoreAfter)
@@ -667,13 +676,86 @@ function addChat(m) {
   while (chat.children.length > 50) chat.firstChild.remove();
   chat.lastChild.scrollIntoView({ block: 'nearest' });
 }
+/* ---------- v15 gamification: XP, streaks, badges, animated board ---------- */
+const prevRanks = new Map(); const prevPoints = new Map();
+let knownBadges = null; let toastTimer = null;
+function rewardToast(html, kind) {
+  const el = $('reward-toast'); if (!el) return;
+  el.innerHTML = html; el.className = `reward-toast show ${kind || ''}`; el.hidden = false;
+  announce(el.textContent);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.remove('show'); setTimeout(() => { el.hidden = true; }, 350); }, 4200);
+}
+function renderGameCard(me) {
+  const ring = $('level-ring'); if (!ring) return;
+  if (!me) {
+    $('level-num').textContent = '1'; $('xp-label').textContent = '0 XP';
+    $('xp-fill').style.width = '0%'; $('xp-bar').setAttribute('aria-valuenow', '0');
+    $('streak-pill').hidden = true;
+    $('badge-shelf').innerHTML = '<span class="muted small">Badges: 🎯 First Exact · 🔥 On Fire · 🎩 Hat-trick Hero · 💯 Century Club</span>';
+    return;
+  }
+  $('level-num').textContent = me.level;
+  ring.style.setProperty('--xp-pct', `${me.xpIntoLevel}%`);
+  ring.setAttribute('aria-label', `Level ${me.level}, ${me.xp} XP`);
+  $('xp-label').textContent = `${me.xp} XP`;
+  const fill = $('xp-fill');
+  fill.style.width = '0%';
+  requestAnimationFrame(() => { fill.style.width = `${me.xpIntoLevel}%`; });
+  $('xp-bar').setAttribute('aria-valuenow', String(me.xpIntoLevel));
+  $('streak-pill').hidden = me.streak < 2;
+  $('streak-num').textContent = me.streak;
+  $('xp-next').textContent = `${me.xpToNextLevel} XP to level ${me.level + 1}`
+    + (me.nextBadge ? ` · Next badge: ${me.nextBadge.icon} ${me.nextBadge.label}` : ' · All badges earned!');
+  $('badge-shelf').innerHTML = me.badges.length
+    ? me.badges.map((b) => `<span class="earned-badge" title="${esc(b.label)}">${b.icon} ${esc(b.label)}</span>`).join('')
+    : '<span class="muted small">No badges yet — nail an exact bucket for 🎯 First Exact.</span>';
+  // celebrate newly earned badges (not on first load)
+  const ids = new Set(me.badges.map((b) => b.id));
+  if (knownBadges) {
+    const fresh = me.badges.filter((b) => !knownBadges.has(b.id));
+    if (fresh.length) {
+      confettiBurst('badge');
+      rewardToast(`🏅 Badge unlocked: <b>${fresh[0].icon} ${esc(fresh[0].label)}</b>`, 'badge');
+    }
+  }
+  knownBadges = ids;
+}
 async function refreshLeaderboard() {
   try {
     const { leaderboard } = await api(`/api/matches/${currentMatchId}/leaderboard`);
+    const maxXp = Math.max(1, ...leaderboard.map((r) => r.xp || 0));
+    const medals = ['👑', '🥈', '🥉'];
     $('leaderboard').innerHTML = leaderboard.length
-      ? leaderboard.map((r, i) => `<li>${i === 0 ? '👑 ' : ''}${esc(r.name)} — ${r.points} pts (${r.correct} exact)</li>`).join('')
-      : '<li class="muted">No scored predictions yet.</li>';
+      ? leaderboard.map((r, i) => {
+          const moved = prevRanks.has(r.userId) && prevRanks.get(r.userId) > i;
+          const gained = prevPoints.has(r.userId) && r.points > prevPoints.get(r.userId);
+          return `<li class="lb-row${moved ? ' lb-up' : ''}${user && r.userId === user.id ? ' lb-me' : ''}" style="--i:${i}">
+            <span class="lb-rank">${medals[i] || i + 1}</span>
+            <span class="lb-main"><b>${esc(r.name)}</b>${r.streak >= 2 ? ` <span class="lb-streak">🔥${r.streak}</span>` : ''}
+              <small>Lv ${r.level} · ${r.correct} exact ${r.badges.map((b) => b.icon).join('')}</small>
+              <span class="lb-xpbar"><i style="width:${Math.round((r.xp / maxXp) * 100)}%"></i></span></span>
+            <span class="lb-pts${gained ? ' pts-gain' : ''}">${r.points} pts<small>${r.xp} XP</small></span></li>`;
+        }).join('')
+      : '<li class="muted">No scored predictions yet — be the first on the board.</li>';
+    leaderboard.forEach((r, i) => { prevRanks.set(r.userId, i); prevPoints.set(r.userId, r.points); });
+    renderGameCard(user ? leaderboard.find((r) => r.userId === user.id) : null);
   } catch { /* keep last shown */ }
+}
+function onPredictionResult(results) {
+  const mine = user && results.find((r) => r.userId === user.id);
+  refreshLeaderboard();
+  if (!mine) return;
+  if (mine.points === 10) {
+    confettiBurst('win');
+    rewardToast(`🎯 <b>Exact!</b> Over went for ${mine.actualRuns} — <b>+${mine.xpEarned} XP</b>`, 'win');
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+  } else if (mine.points === 3) {
+    confettiBurst('badge');
+    rewardToast(`👏 Close! Over went for ${mine.actualRuns} — <b>+${mine.xpEarned} XP</b>`, 'close');
+  } else {
+    rewardToast(`Over went for ${mine.actualRuns}. Streak reset — next over, next chance.`, 'miss');
+  }
 }
 function connect() {
   const tokenAtStart = ++wsToken;
@@ -690,6 +772,7 @@ function connect() {
       renderScore(msg.scoreboard); refreshInsights(); refreshSummary();
     }
     if (msg.type === 'ball') { addBall(msg); refreshLeaderboard(); }
+    if (msg.type === 'prediction-result') onPredictionResult(msg.results || []);
     if (msg.type === 'chat') addChat(msg);
     if (msg.type === 'poll') refreshPoll();
     if (msg.type === 'summary') renderSummary(msg.summary);
@@ -774,7 +857,9 @@ document.querySelectorAll('.bucket').forEach((btn) => btn.addEventListener('clic
     await api(`/api/matches/${currentMatchId}/predictions`, { method: 'POST', body: JSON.stringify({
       innings: Number($('pred-target').dataset.innings), over: Number($('pred-target').dataset.over),
       bucket: btn.dataset.bucket }) });
-    $('pred-msg').textContent = `Prediction locked: ${btn.dataset.bucket} runs. Good luck!`;
+    document.querySelectorAll('.bucket').forEach((b) => b.classList.toggle('bucket-locked', b === btn));
+    btn.classList.remove('bucket-pop'); void btn.offsetWidth; btn.classList.add('bucket-pop');
+    $('pred-msg').textContent = `🔒 Prediction locked: ${btn.dataset.bucket} runs. Exact = 105 XP. Good luck!`;
   } catch (err) { $('pred-msg').textContent = err.message; }
 }));
 $('chat-form').addEventListener('submit', async (e) => {

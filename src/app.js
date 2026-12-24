@@ -10,6 +10,7 @@ const cricket = require('./cricket');
 const ai = require('./ai');
 const { createLiveData } = require('./liveData');
 const analytics = require('./analytics');
+const gamify = require('./gamify');
 const { createBus } = require('./redisBus');
 
 function createApp(options = {}) {
@@ -138,9 +139,10 @@ function createApp(options = {}) {
     const after = cricket.scoreboard(matchBalls(matchId), match);
     ball.scoreAfter = { runs: after.runs, wickets: after.wickets, overs: after.overs, runRate: after.runRate };
     ball.commentary = ai.templateCommentary(ball); // instant, never blocks the feed
-    scorePredictionsIfOverComplete(matchId, ball);
+    const scored = scorePredictionsIfOverComplete(matchId, ball);
     store.save();
     broadcast(matchId, { type: 'ball', ...ball });
+    if (scored.length) broadcast(matchId, { type: 'prediction-result', matchId, results: scored });
     // G2: innings just ended -> push the grounded 3-highlight summary live.
     if (after.legalBalls >= fmt.maxOvers * 6 || after.wickets >= 10) {
       broadcast(matchId, { type: 'summary',
@@ -158,25 +160,35 @@ function createApp(options = {}) {
     // (10th wicket) so those predictions are never left unscored.
     const inningsEnded = matchBalls(matchId)
       .filter((b) => b.epoch === ball.epoch && b.innings === ball.innings && b.wicket).length >= 10;
-    if (!inningsEnded && (!ball.legal || ball.ballInOver !== 6)) return;
+    if (!inningsEnded && (!ball.legal || ball.ballInOver !== 6)) return [];
     const overBalls = matchBalls(matchId).filter((b) => b.epoch === ball.epoch && b.innings === ball.innings && b.over === ball.over);
     const overRuns = overBalls.reduce((s, b) => s + b.runs, 0);
+    const scored = [];
     for (const p of store.data.predictions) {
       if (p.matchId === matchId && p.epoch === ball.epoch && p.innings === ball.innings && p.over === ball.over && p.points === null) {
         p.points = cricket.predictionPoints(p.bucket, overRuns);
         p.actualRuns = overRuns;
+        p.scoredAt = new Date().toISOString();
+        scored.push({ userId: p.userId, name: p.name, bucket: p.bucket,
+          actualRuns: overRuns, points: p.points, xpEarned: p.points * 10 + (p.points === 10 ? 5 : 0),
+          innings: p.innings, over: p.over });
       }
     }
+    return scored;
   }
 
   function leaderboard(matchId) {
-    const by = {};
+    const by = {}; const order = {};
     for (const p of store.data.predictions.filter((x) => x.matchId === matchId && x.points !== null)) {
       by[p.userId] = by[p.userId] || { userId: p.userId, name: p.name, points: 0, correct: 0, predictions: 0 };
       by[p.userId].points += p.points; by[p.userId].predictions += 1;
       if (p.points === 10) by[p.userId].correct += 1;
+      (order[p.userId] = order[p.userId] || []).push(p);
     }
-    return Object.values(by).sort((a, b) => b.points - a.points || b.correct - a.correct);
+    // v15 gamification (additive): XP, level, streaks, badges per fan.
+    return Object.values(by)
+      .map((row) => gamify.enrich(row, order[row.userId]))
+      .sort((a, b) => b.points - a.points || b.correct - a.correct || b.xp - a.xp);
   }
 
   // ---- contract endpoints ----

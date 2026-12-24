@@ -15,6 +15,7 @@
 <body>
 <a class="skip-link" href="#main">Skip to live match</a>
 <canvas id="confetti" aria-hidden="true"></canvas>
+<div id="reward-toast" class="reward-toast" role="status" hidden></div>
 <p id="sr-announcer" class="sr" role="status" aria-live="polite"></p>
 <div id="mini-bar" aria-hidden="true"><span class="mini-live">● LIVE</span><span id="mini-score">—</span><span id="mini-meta"></span></div>
 
@@ -242,6 +243,16 @@
   <section id="panel-predictions" role="tabpanel" aria-labelledby="tab-predictions" class="panel" hidden>
     <div class="card glass">
       <h2>Predict next over</h2>
+      <div id="game-card" class="game-card" aria-label="Your prediction game progress">
+        <div class="level-ring" id="level-ring" role="img" aria-label="Level"><span id="level-num">1</span><small>LEVEL</small></div>
+        <div class="game-main">
+          <div class="game-top"><b id="xp-label">0 XP</b>
+            <span id="streak-pill" class="streak-pill" hidden>🔥 <b id="streak-num">0</b> streak</span></div>
+          <div class="xp-bar" role="progressbar" aria-label="XP progress to next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="xp-bar"><div id="xp-fill"></div></div>
+          <p class="muted small" id="xp-next">Exact bucket = 105 XP · adjacent = 30 XP. Log in and predict to start your streak.</p>
+          <div id="badge-shelf" class="badge-shelf" aria-label="Badges earned"></div>
+        </div>
+      </div>
       <p id="pred-target" class="muted">Waiting for match state…</p>
       <div class="row buckets" role="group" aria-label="Runs bucket">
         <button class="bucket" data-bucket="0-5">0–5 runs</button>

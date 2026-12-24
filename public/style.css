@@ -600,3 +600,105 @@ button:focus-visible,[role=tab]:focus-visible,a:focus-visible{outline:2px solid 
   .reveal{opacity:1;transform:none}
   .brand:hover .brand-mark,button:hover,.match-card:hover{transform:none}
 }
+
+/* ============================================================
+   v15 — gamified predictions: XP, levels, streaks, badges,
+   confetti rewards, animated leaderboard, ball animations.
+   ============================================================ */
+.game-card{display:flex;gap:18px;align-items:center;margin:14px 0 18px;padding:18px;
+  border-radius:18px;border:1px solid var(--line);
+  background:linear-gradient(135deg,var(--panel),var(--surface-2))}
+.level-ring{--xp-pct:0%;flex:none;width:84px;height:84px;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:conic-gradient(var(--emerald) var(--xp-pct),var(--line) 0);
+  position:relative;transition:--xp-pct .8s var(--ease)}
+.level-ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--surface)}
+.level-ring span,.level-ring small{position:relative;z-index:1}
+.level-ring span{font-size:1.7rem;font-weight:900;line-height:1;color:var(--gold)}
+.level-ring small{font-size:.58rem;font-weight:900;letter-spacing:.18em;color:var(--faint)}
+.game-main{flex:1;min-width:0}
+.game-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#xp-label{font-size:1.15rem}
+.streak-pill{background:rgba(232,163,23,.16);border:1px solid rgba(232,163,23,.5);
+  color:var(--gold);border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:800;
+  animation:streakPulse 1.6s ease-in-out infinite}
+@keyframes streakPulse{50%{transform:scale(1.07);box-shadow:0 0 0 5px rgba(232,163,23,.15)}}
+.xp-bar{height:12px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0 6px}
+#xp-fill{height:100%;width:0;border-radius:999px;
+  background:linear-gradient(90deg,var(--emerald),var(--gold));
+  transition:width 1s var(--ease);position:relative}
+#xp-fill::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);
+  background-size:200% 100%;animation:xpShine 2.2s linear infinite}
+@keyframes xpShine{to{background-position:-200% 0}}
+.badge-shelf{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.earned-badge{background:var(--surface);border:1px solid rgba(232,163,23,.55);color:var(--ink);
+  border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:800;
+  animation:badgeIn .55s var(--ease) both;box-shadow:var(--shadow-sm)}
+@keyframes badgeIn{from{opacity:0;transform:scale(.6) rotate(-6deg)}60%{transform:scale(1.12) rotate(2deg)}to{opacity:1;transform:none}}
+
+/* bucket lock */
+.bucket{position:relative;transition:transform .2s var(--ease),background .25s,box-shadow .25s var(--ease)}
+.bucket:hover{transform:translateY(-3px)}
+.bucket-locked{background:var(--gold)!important;color:#1c1302!important;
+  box-shadow:0 12px 28px rgba(232,163,23,.4)}
+.bucket-pop{animation:bucketPop .5s var(--ease)}
+@keyframes bucketPop{35%{transform:scale(1.09)}65%{transform:scale(.97)}}
+
+/* reward toast */
+.reward-toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));z-index:70;
+  transform:translate(-50%,24px) scale(.95);opacity:0;pointer-events:none;
+  background:#102a43;color:#f4f8fb;border:1px solid rgba(240,185,62,.6);
+  padding:14px 22px;border-radius:999px;font-size:1rem;font-weight:650;text-align:center;
+  box-shadow:0 20px 48px rgba(16,42,67,.45);max-width:min(92vw,560px);
+  transition:transform .45s var(--ease),opacity .35s}
+.reward-toast.show{transform:translate(-50%,0) scale(1);opacity:1}
+.reward-toast.win{border-color:var(--emerald)}
+.reward-toast.miss{border-color:rgba(255,255,255,.3)}
+
+/* animated leaderboard */
+.leaderboard{list-style:none;padding:0}
+.lb-row{display:flex;align-items:center;gap:14px;padding:13px 14px;margin:9px 0;
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  animation:lbIn .55s var(--ease) both;animation-delay:calc(var(--i,0)*70ms);
+  transition:transform .25s var(--ease),border-color .25s,box-shadow .25s var(--ease)}
+.lb-row:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm);border-color:var(--line-strong)}
+.lb-row.lb-me{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),var(--shadow-sm)}
+.lb-row.lb-up{animation:lbUp .8s var(--ease) both}
+@keyframes lbIn{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+@keyframes lbUp{0%{transform:translateY(14px);background:rgba(53,201,138,.18)}100%{transform:none}}
+.lb-rank{flex:none;width:40px;text-align:center;font-size:1.25rem;font-weight:900;color:var(--gold)}
+.lb-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.lb-main small{color:var(--muted)}
+.lb-streak{color:var(--gold);font-weight:900;animation:streakPulse 1.6s ease-in-out infinite;display:inline-block}
+.lb-xpbar{display:block;height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:5px}
+.lb-xpbar i{display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,var(--emerald),var(--gold));
+  transition:width .9s var(--ease)}
+.lb-pts{flex:none;text-align:right;font-weight:900;font-size:1.05rem;color:var(--emerald);
+  display:flex;flex-direction:column}
+.lb-pts small{color:var(--muted);font-size:.72rem;font-weight:700}
+.lb-pts.pts-gain{animation:ptsGain .8s var(--ease)}
+@keyframes ptsGain{35%{transform:scale(1.25);color:var(--gold)}}
+
+/* ball animations */
+.ball-chip.ball-new{animation:ballNew .65s var(--ease)}
+@keyframes ballNew{0%{transform:translateY(-16px) scale(.4) rotate(-30deg);opacity:0}
+  55%{transform:translateY(3px) scale(1.25)}75%{transform:translateY(-2px) scale(.95)}100%{transform:none;opacity:1}}
+.feed li.ball-in{animation:ballIn .5s var(--ease)}
+@keyframes ballIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+.feed li.ball-big{animation:ballBig .7s var(--ease)}
+@keyframes ballBig{30%{transform:scale(1.02);background:rgba(232,163,23,.14)}}
+#traj-ball{transition:r .3s}
+.traj-pop{animation:trajPop .6s var(--ease);transform-origin:center;transform-box:fill-box}
+@keyframes trajPop{40%{transform:scale(1.35)}}
+.form-dots i:last-child{animation:ballNew .6s var(--ease)}
+@media(max-width:560px){
+  .game-card{gap:13px;padding:15px}
+  .level-ring{width:70px;height:70px}
+  .reward-toast{bottom:calc(104px + env(safe-area-inset-bottom));font-size:.92rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .streak-pill,.lb-streak,#xp-fill::after{animation:none!important}
+  .reward-toast{transition:none}
+}
