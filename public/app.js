@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v16 client: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v17 client: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -577,25 +577,11 @@ function renderTimeline() {
 }
 /* Pitch trajectory: bowler (top) -> bounce -> shot direction by runs. */
 function animateTrajectory(ball) {
-  const path = $('traj'), dot = $('traj-ball'), label = $('traj-label');
-  if (!path) return;
-  const a = shotAngle(ball);
-  const len = ball.wicket ? 26 : 34 + ball.runs * 11;
-  const ex = 100 + Math.cos(a) * len, ey = 196 + Math.sin(a) * len * 0.72;
-  const bx = 100 + (ball.seq % 17) - 8;
-  path.setAttribute('d', `M100 52 Q ${bx} 150 100 196 T ${ex.toFixed(1)} ${ey.toFixed(1)}`);
-  label.classList.remove('traj-pop'); void label.getBBox?.();
-  label.classList.add('traj-pop');
-  label.textContent = ball.wicket ? 'WICKET!' : ball.runs === 6 ? 'SIX! into the stands' :
-    ball.runs === 4 ? 'FOUR! to the rope' : `${ball.runs} run${ball.runs === 1 ? '' : 's'}`;
-  if (reducedMotion || !path.getTotalLength) { dot.setAttribute('cx', ex); dot.setAttribute('cy', ey); return; }
-  const total = path.getTotalLength(), t0 = performance.now();
-  (function step(t) {
-    const k = Math.min(1, (t - t0) / 750);
-    const pt = path.getPointAtLength(total * (1 - Math.pow(1 - k, 2)));
-    dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
-    if (k < 1) requestAnimationFrame(step);
-  })(t0);
+  // v17: the shot lands on the named field — trail + zone for commentators.
+  if (fieldData && ball.shot) {
+    fieldData = { ...fieldData, lastShot: ball.shot };
+    renderField();
+  }
   if (navigator.vibrate && (ball.runs >= 4 || ball.wicket)) navigator.vibrate(ball.wicket ? [40, 30, 40] : 25);
 }
 /* Confetti: six / wicket / correct prediction (win) / new badge. */
@@ -967,6 +953,7 @@ function drawSpark(points) {
     ? `Last ball impact: ${last.impact > 0 ? '+' : ''}${last.impact}% win probability` : '';
 }
 function renderV7(data) {
+  if (data.field) renderField(data.field);
   drawSpark(data.momentum || []);
   const km = data.keyMoments || [];
   $('key-moments').innerHTML = km.length ? km.map(m => `<li class="moment ${esc(m.type)}">
@@ -1113,4 +1100,111 @@ addEventListener('keydown', (e) => {
   if (n >= 1 && n <= tabs.length) selectTab(tabs[n-1]);
   if (e.key.toLowerCase() === 's') $('share-btn')?.click();
   if (e.key.toLowerCase() === 't') $('theme-btn')?.click();
+});
+
+/* ---------- v17 perfect cricket field: technical markings + positions ---------- */
+const FIELD_POSITIONS = {"bowler":{"name":"Bowler","short":"BOWL","x":200,"y":148,"side":"straight","ring":"inner"},"keeper":{"name":"Wicketkeeper","short":"WK","x":200,"y":262,"side":"straight","ring":"close"},"slip":{"name":"First slip","short":"SLIP","x":222,"y":258,"side":"off","ring":"close"},"secondSlip":{"name":"Second slip","short":"SLIP2","x":240,"y":252,"side":"off","ring":"close"},"legSlip":{"name":"Leg slip","short":"LSLP","x":178,"y":258,"side":"leg","ring":"close"},"gully":{"name":"Gully","short":"GUL","x":262,"y":240,"side":"off","ring":"close"},"sillyPoint":{"name":"Silly point","short":"SILP","x":238,"y":222,"side":"off","ring":"close"},"shortLeg":{"name":"Short leg","short":"SHLG","x":162,"y":222,"side":"leg","ring":"close"},"backwardPoint":{"name":"Backward point","short":"BPT","x":292,"y":238,"side":"off","ring":"inner"},"point":{"name":"Point","short":"PT","x":298,"y":205,"side":"off","ring":"inner"},"coverPoint":{"name":"Cover point","short":"CVPT","x":292,"y":178,"side":"off","ring":"inner"},"shortCover":{"name":"Short cover","short":"SHCV","x":256,"y":188,"side":"off","ring":"close"},"cover":{"name":"Cover","short":"COV","x":278,"y":150,"side":"off","ring":"inner"},"extraCover":{"name":"Extra cover","short":"EXCV","x":252,"y":122,"side":"off","ring":"inner"},"midOff":{"name":"Mid off","short":"MOF","x":228,"y":108,"side":"off","ring":"inner"},"midOn":{"name":"Mid on","short":"MON","x":172,"y":108,"side":"leg","ring":"inner"},"shortMidwicket":{"name":"Short midwicket","short":"SHMW","x":144,"y":188,"side":"leg","ring":"close"},"midwicket":{"name":"Midwicket","short":"MW","x":122,"y":150,"side":"leg","ring":"inner"},"squareLeg":{"name":"Square leg","short":"SQLG","x":102,"y":205,"side":"leg","ring":"inner"},"backwardSquareLeg":{"name":"Backward square leg","short":"BSQL","x":108,"y":238,"side":"leg","ring":"inner"},"longOff":{"name":"Long off","short":"LOFF","x":238,"y":42,"side":"off","ring":"deep"},"longOn":{"name":"Long on","short":"LON","x":162,"y":42,"side":"leg","ring":"deep"},"deepExtraCover":{"name":"Deep extra cover","short":"DXCV","x":318,"y":78,"side":"off","ring":"deep"},"deepCover":{"name":"Deep cover","short":"DCOV","x":352,"y":128,"side":"off","ring":"deep"},"deepPoint":{"name":"Deep point","short":"DPT","x":362,"y":200,"side":"off","ring":"deep"},"thirdMan":{"name":"Third man","short":"3M","x":322,"y":322,"side":"off","ring":"deep"},"fineLeg":{"name":"Fine leg","short":"FL","x":78,"y":322,"side":"leg","ring":"deep"},"deepBackwardSquare":{"name":"Deep backward square","short":"DBSQ","x":52,"y":262,"side":"leg","ring":"deep"},"deepSquareLeg":{"name":"Deep square leg","short":"DSQL","x":38,"y":200,"side":"leg","ring":"deep"},"deepMidwicket":{"name":"Deep midwicket","short":"DMW","x":48,"y":128,"side":"leg","ring":"deep"},"cowCorner":{"name":"Cow corner","short":"COW","x":82,"y":78,"side":"leg","ring":"deep"},"straight":{"name":"Straight boundary","short":"STR","x":200,"y":24,"side":"straight","ring":"deep"}};
+let fieldData = null, fieldShowLabels = true, fieldShowShot = true, fieldShowAll = false, fieldHighlight = null;
+function fieldLabel(x, y, text, anchor) {
+  return `<text class="field-label" x="${x}" y="${y}" text-anchor="${anchor || 'middle'}">${esc(text)}</text>`;
+}
+function pixelFielder(f) {
+  const hl = fieldHighlight === f.id;
+  const body = f.id === 'bowler' ? '#d92d20' : f.id === 'keeper' ? '#14324f' : '#0e7a4f';
+  return `<g class="fielder${hl ? ' hl' : ''}" data-fielder="${f.id}" tabindex="0" role="button" aria-label="${esc(f.name)}">
+    <title>${esc(f.name)}</title>
+    <rect x="${f.x - 9}" y="${f.y - 9}" width="18" height="18" class="fielder-hit"/>
+    <rect x="${f.x - 3}" y="${f.y - 9}" width="6" height="5" fill="#f2c49b"/>
+    <rect x="${f.x - 5}" y="${f.y - 4}" width="10" height="7" fill="${body}"/>
+    <rect x="${f.x - 5}" y="${f.y + 3}" width="4" height="6" fill="#fff"/>
+    <rect x="${f.x + 1}" y="${f.y + 3}" width="4" height="6" fill="#fff"/>
+    ${hl ? `<circle cx="${f.x}" cy="${f.y}" r="15" class="fielder-ring"/>` : ''}
+  </g>`;
+}
+function renderField(data) {
+  if (data) fieldData = data;
+  const svg = $('cricket-field'); if (!svg || !fieldData) return;
+  const f = fieldData;
+  $('field-phase').textContent = f.phase;
+  $('field-setting-name').textContent = f.label;
+  $('field-restriction').textContent = `${f.restriction}. ${f.note}`;
+  const list = (names) => names.map((n) => {
+    const id = Object.keys(FIELD_POSITIONS).find((k) => FIELD_POSITIONS[k].name === n);
+    return `<li><button type="button" class="field-chip${fieldHighlight === id ? ' on' : ''}" data-fielder="${id}">${esc(n)}</button></li>`;
+  }).join('');
+  $('field-inside').innerHTML = list(f.insideCircle);
+  $('field-boundary').innerHTML = list(f.onBoundary.length ? f.onBoundary : ['None — everyone in the ring']);
+  const shot = f.lastShot;
+  $('field-last-shot').innerHTML = shot
+    ? `Last shot: <b>${esc(shot.name)}</b>${f.nearestFielder ? ` · nearest fielder <b>${esc(f.nearestFielder.name)}</b>` : ''}`
+    : 'Last shot will appear here.';
+  // Outfield mowing rings (pixel-clean, alternating greens)
+  let rings = '';
+  for (let r = 186; r > 30; r -= 26) rings += `<circle cx="200" cy="200" r="${r}" fill="${(186 - r) / 26 % 2 ? '#2f9e63' : '#35ad6d'}"/>`;
+  const labels = [];
+  const labelFor = (p) => {
+    const anchor = p.x < 150 ? 'end' : p.x > 250 ? 'start' : 'middle';
+    const dx = p.x < 150 ? -11 : p.x > 250 ? 11 : 0;
+    const dy = p.y < 70 ? 20 : p.y > 330 ? -14 : 4;
+    labels.push(fieldLabel(p.x + dx, p.y + dy, p.name, anchor));
+  };
+  if (fieldShowLabels) {
+    if (fieldShowAll) Object.values(FIELD_POSITIONS).forEach(labelFor);
+    else f.fielders.forEach(labelFor);
+  }
+  const shotSvg = fieldShowShot && shot ? `
+    <path class="shot-trail" d="M200 238 Q ${(200 + shot.x) / 2} ${(238 + shot.y) / 2 - 18} ${shot.x} ${shot.y}"/>
+    <circle class="shot-ball" cx="${shot.x}" cy="${shot.y}" r="6"/>
+    ${fieldShowLabels ? fieldLabel(shot.x, shot.y - 14, shot.name) : ''}` : '';
+  svg.innerHTML = `
+    <defs><clipPath id="field-clip"><circle cx="200" cy="200" r="186"/></clipPath></defs>
+    <g clip-path="url(#field-clip)">${rings}
+      <rect x="148" y="126" width="104" height="148" fill="rgba(217,196,143,.35)"/>
+    </g>
+    <rect x="166" y="2" width="68" height="12" class="sightscreen"/>
+    <rect x="166" y="386" width="68" height="12" class="sightscreen"/>
+    <circle cx="200" cy="200" r="186" class="boundary-rope"/>
+    <path class="circle-30" d="M108 162 A92 92 0 0 1 292 162 L292 238 A92 92 0 0 1 108 238 Z"/>
+    ${fieldShowLabels ? fieldLabel(200, 92, '30-yard circle') + fieldLabel(200, 22, 'Boundary') : ''}
+    <g class="pitch-markings">
+      <rect x="186" y="138" width="28" height="124" class="pitch-strip"/>
+      <rect x="190" y="176" width="20" height="48" class="protected-area"/>
+      <line x1="172" y1="150" x2="228" y2="150" class="crease-line"/>
+      <line x1="172" y1="250" x2="228" y2="250" class="crease-line"/>
+      <line x1="176" y1="162" x2="224" y2="162" class="crease-line popping"/>
+      <line x1="176" y1="238" x2="224" y2="238" class="crease-line popping"/>
+      <line x1="182" y1="138" x2="182" y2="162" class="crease-line return"/>
+      <line x1="218" y1="138" x2="218" y2="162" class="crease-line return"/>
+      <line x1="182" y1="238" x2="182" y2="262" class="crease-line return"/>
+      <line x1="218" y1="238" x2="218" y2="262" class="crease-line return"/>
+      <g class="field-stumps"><rect x="193" y="144" width="3" height="8"/><rect x="198.5" y="144" width="3" height="8"/><rect x="204" y="144" width="3" height="8"/>
+      <rect x="193" y="248" width="3" height="8"/><rect x="198.5" y="248" width="3" height="8"/><rect x="204" y="248" width="3" height="8"/></g>
+      ${fieldShowLabels ? fieldLabel(200, 132, '22-yard pitch') + fieldLabel(232, 241, 'Popping crease', 'start') : ''}
+    </g>
+    ${shotSvg}
+    ${f.fielders.map(pixelFielder).join('')}
+    ${labels.join('')}
+    ${fieldShowLabels ? fieldLabel(330, 200, 'OFF SIDE') + fieldLabel(70, 200, 'LEG SIDE') : ''}`;
+  svg.querySelectorAll('[data-fielder]').forEach((el) => {
+    const pick = () => { fieldHighlight = el.dataset.fielder; renderField(); };
+    el.addEventListener('click', pick);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  });
+  document.querySelectorAll('.field-chip[data-fielder]').forEach((el) =>
+    el.addEventListener('click', () => { fieldHighlight = el.dataset.fielder; renderField(); }));
+}
+function bindFieldToggle(id, get, set) {
+  $(id)?.addEventListener('click', () => {
+    set(!get());
+    $(id).classList.toggle('on', get());
+    $(id).setAttribute('aria-pressed', String(get()));
+    renderField();
+  });
+}
+bindFieldToggle('field-labels-btn', () => fieldShowLabels, (v) => { fieldShowLabels = v; });
+bindFieldToggle('field-shot-btn', () => fieldShowShot, (v) => { fieldShowShot = v; });
+bindFieldToggle('field-all-btn', () => fieldShowAll, (v) => { fieldShowAll = v; });
+$('goto-field-btn')?.addEventListener('click', () => {
+  selectTab($('tab-commentary'));
+  document.querySelector('.field-card')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
 });

@@ -132,6 +132,7 @@
   <section id="panel-live" role="tabpanel" aria-labelledby="tab-live" class="panel">
     <h2 class="section-label">Viewer mode · The essentials</h2>
     <p class="muted mode-note">A premium live view: score, equation, who's at the crease and the fan pulse — nothing to hunt for. Deep charts live in <b>Analyst</b>; every detail in <b>Commentator</b>.</p>
+    <div class="card glass field-teaser"><div><h2>See the field</h2><p class="muted small">Where is long on? Who's at deep cover? The full named field, live.</p></div><button type="button" id="goto-field-btn">Field positions →</button></div>
     <h2 class="section-label">Players &amp; overs</h2>
     <div class="card glass">
       <div class="card-head"><h2>At the crease</h2></div>
@@ -173,30 +174,33 @@
     <p class="muted mode-note">For the voice of the match: matchup figures, partnership, last wicket, recent overs, trajectory and every ball.</p>
     <div class="card glass comm-brief"><div class="card-head"><h2>Commentator brief</h2><svg class="px px-head" aria-hidden="true"><use href="#px-mic"/></svg></div>
       <div id="comm-details" class="comm-details"><p class="muted">Brief loads with the innings…</p></div></div>
-    <div class="viz-grid">
-      <div class="card glass">
-      <figure class="pitch-wrap" aria-label="Pitch view with animated ball trajectory">
-        <svg id="pitch" viewBox="0 0 200 260" role="img" aria-label="Cricket pitch, ball trajectory animates each delivery">
-          <defs><linearGradient id="pitchg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#d9c48f"/><stop offset=".5" stop-color="#c9ad6d"/><stop offset="1" stop-color="#a98c4e"/>
-          </linearGradient></defs>
-          <ellipse cx="100" cy="130" rx="96" ry="124" class="outfield"/>
-          <ellipse cx="100" cy="130" rx="70" ry="96" class="ring"/>
-          <rect x="78" y="30" width="44" height="200" rx="6" fill="url(#pitchg)"/>
-          <line x1="78" y1="58" x2="122" y2="58" class="crease"/><line x1="78" y1="202" x2="122" y2="202" class="crease"/>
-          <g class="stumps"><rect x="94" y="46" width="3" height="12"/><rect x="99" y="46" width="3" height="12"/><rect x="104" y="46" width="3" height="12"/>
-          <rect x="94" y="202" width="3" height="12"/><rect x="99" y="202" width="3" height="12"/><rect x="104" y="202" width="3" height="12"/></g>
-          <path id="traj" d="" fill="none"/>
-          <circle id="traj-ball" r="6" cx="100" cy="52"/>
-          <text id="traj-label" x="100" y="248" text-anchor="middle">awaiting ball</text>
-        </svg>
-        <figcaption>Ball trajectory</figcaption>
-      </figure>
+    <div class="card glass field-card">
+      <div class="card-head"><h2>Live field positions</h2><span class="badge" id="field-phase">Field setting</span></div>
+      <p class="muted small" id="field-note">The captain's field for this phase — every position named, exactly as commentators see it. Tap a fielder to identify him.</p>
+      <div class="field-controls" role="group" aria-label="Field diagram options">
+        <button type="button" class="ghost chip-btn field-toggle on" id="field-labels-btn" aria-pressed="true">Position names</button>
+        <button type="button" class="ghost chip-btn field-toggle on" id="field-shot-btn" aria-pressed="true">Last shot</button>
+        <button type="button" class="ghost chip-btn field-toggle" id="field-all-btn" aria-pressed="false">All positions</button>
       </div>
-      <div class="card glass">
-        <div class="card-head"><h2>Key moments</h2></div>
-        <ul id="key-moments" class="moments"><li class="muted">Moments appear as the match unfolds…</li></ul>
+      <div class="field-layout">
+        <figure class="field-wrap">
+          <svg id="cricket-field" viewBox="0 0 400 400" role="img" aria-label="Cricket field diagram with boundary rope, 30-yard circle, pitch with creases, and named fielder positions: long on, long off, deep cover, third man, fine leg and more"></svg>
+          <figcaption id="field-caption">Boundary rope · 30-yard circle · pitch &amp; creases · off side right, leg side left (right-handed batter)</figcaption>
+        </figure>
+        <div class="field-side">
+          <h3 id="field-setting-name">Field setting</h3>
+          <p class="muted small" id="field-restriction"></p>
+          <p id="field-last-shot" class="field-last-shot" role="status">Last shot will appear here.</p>
+          <h4>Inside the circle</h4>
+          <ul id="field-inside" class="field-list"></ul>
+          <h4>On the boundary</h4>
+          <ul id="field-boundary" class="field-list"></ul>
+        </div>
       </div>
+    </div>
+    <div class="card glass">
+      <div class="card-head"><h2>Key moments</h2></div>
+      <ul id="key-moments" class="moments"><li class="muted">Moments appear as the match unfolds…</li></ul>
     </div>
     <div class="card glass"><h2>Ball by ball</h2>
       <ul id="feed" class="feed" aria-label="Ball by ball commentary, newest first"><li class="muted">Waiting for the first ball…</li></ul></div>

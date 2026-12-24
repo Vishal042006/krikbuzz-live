@@ -16,7 +16,7 @@ test('v10 clean hierarchy: section labels group the Live panel', () => {
 
 test('v10 keeps every feature surface (no feature removed in cleanup)', () => {
   const html = pub('index.html');
-  const ids = ['scoreboard','equation','last10','wp-fill','wp-spark','pitch','stat-grid',
+  const ids = ['scoreboard','equation','last10','wp-fill','wp-spark','cricket-field','stat-grid',
     'wagon','manhattan','worm','key-moments','matchup','pressure-fill','poll-fill',
     'phases','projection','impact','fow','players','timeline','momentum','summary',
     'auth-form','feed','leaderboard','chat','ask-form','voice-btn','match-browser',
@@ -33,7 +33,7 @@ test('v10 calm design system: flat surfaces, reduced motion, current cache', () 
   assert.match(css, /--surface:/);
   assert.match(css, /prefers-reduced-motion/);
   assert.doesNotMatch(css, /mix-blend-mode/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v16/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v17/);
 });
 
 test('v10 contract intact: health exact, shell served', async () => {

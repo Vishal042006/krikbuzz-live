@@ -14,8 +14,8 @@ function templateCommentary(ball) {
   if (ball.wicket) return `WICKET! ${ball.batter} departs, ${ball.bowlingTeam} strike — ${score}.`;
   if (ball.extra === 'wide') return `Wide called, extra run to ${ball.battingTeam} — ${score}.`;
   if (ball.extra === 'noball') return `No-ball! Free hit coming, ${score}.`;
-  if (ball.runs === 6) return `SIX! ${ball.batter} launches it over the ropes — ${score}!`;
-  if (ball.runs === 4) return `FOUR! ${ball.batter} finds the boundary — ${score}.`;
+  if (ball.runs === 6) return `SIX! ${ball.batter} launches it over ${ball.shot ? ball.shot.name.toLowerCase() : 'the ropes'} — ${score}!`;
+  if (ball.runs === 4) return `FOUR! ${ball.batter} finds the ${ball.shot ? ball.shot.name.toLowerCase() : 'boundary'} boundary — ${score}.`;
   if (ball.runs === 0) return `Dot ball, ${ball.bowler} keeps it tight — ${score}.`;
   return `${ball.runs} run${ball.runs > 1 ? 's' : ''} to ${ball.battingTeam}, ${ball.batter} rotates strike — ${score}.`;
 }
@@ -81,7 +81,7 @@ async function llmCommentary(ball, options = {}) {
   const facts = {
     batter: ball.batter, bowler: ball.bowler, runs: ball.runs, wicket: ball.wicket,
     extra: ball.extra, score: ball.scoreAfter, battingTeam: ball.battingTeam,
-    over: ball.over, ballInOver: ball.ballInOver,
+    over: ball.over, ballInOver: ball.ballInOver, shotZone: ball.shot ? ball.shot.name : null,
   };
   const prompt = `Write ONE short cricket commentary line. ${GROUNDING_RULES} Facts: ${JSON.stringify(facts)}`;
   const line = await callLlm(prompt, options);

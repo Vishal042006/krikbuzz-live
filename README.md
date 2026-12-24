@@ -103,6 +103,7 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 - ✅ Bonus voice Ask: Web Speech recognition + spoken answer, graceful fallback where unsupported
 - ✅ Premium UI: clean professional design (warm paper/navy/green, no purple/AI look), MATCHES ticker + Live Now/Today/Upcoming/Results browser, pixel game theme (small pixel characters, animated pixel stage, stepped clean UI), Viewer / Commentator / Analyst modes with briefs, animated match cards, skeleton/empty/error states, no CDN
 - ✅ Real scorecard first: real matches open with on-demand CricketData scorecard tables; simulator demoted to a clearly-labelled optional companion
+- ✅ Perfect cricket field (v17): properly marked ground (boundary rope, 30-yard circle, 22-yard pitch, bowling/popping/return creases, sightscreens), every technical position named (long on, long off, deep extra cover, cow corner, third man, fine leg…), phase-correct field settings respecting powerplay/death restrictions, commentator field view with inside-circle/boundary lists, last-shot trail to its named zone, tap-a-fielder identification
 - ✅ Analytics: win probability, required run rate, partnership, last-10, top scorer/bowler — all computed from stored balls
 
 ## Environment

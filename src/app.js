@@ -11,6 +11,7 @@ const ai = require('./ai');
 const { createLiveData } = require('./liveData');
 const analytics = require('./analytics');
 const gamify = require('./gamify');
+const field = require('./field');
 const { createBus } = require('./redisBus');
 
 function createApp(options = {}) {
@@ -138,6 +139,7 @@ function createApp(options = {}) {
     if (store.data.chat.length > 500) store.data.chat = store.data.chat.slice(-500);
     const after = cricket.scoreboard(matchBalls(matchId), match);
     ball.scoreAfter = { runs: after.runs, wickets: after.wickets, overs: after.overs, runRate: after.runRate };
+    ball.shot = field.shotZone(ball); // v17: where it went (long on, deep cover…)
     ball.commentary = ai.templateCommentary(ball); // instant, never blocks the feed
     const scored = scorePredictionsIfOverComplete(matchId, ball);
     store.save();
@@ -355,7 +357,12 @@ function createApp(options = {}) {
     const m = findMatch(req.params.id);
     res.json({ match: m, insights: analytics.insights(balls, m), momentum: analytics.momentumSeries(balls, m),
       keyMoments: analytics.keyMoments(balls), matchup: analytics.matchup(balls), pressure: analytics.pressure(balls, m),
-      phases: analytics.phases(balls, m), impact: analytics.impactRankings(balls), projection: analytics.projection(balls, m) });
+      phases: analytics.phases(balls, m), impact: analytics.impactRankings(balls), projection: analytics.projection(balls, m),
+      field: (() => { const sb = cricket.scoreboard(balls, m);
+        const setting = field.fieldSetting({ format: m.format, over: sb.currentOver, wickets: sb.wickets });
+        const last = balls[balls.length - 1];
+        const shot = last ? (last.shot || field.shotZone(last)) : null;
+        return { ...setting, lastShot: shot, nearestFielder: field.nearestFielder(shot, setting) }; })() });
   });
 
   // Fan poll (JioHotstar pattern): who wins? One vote per fan, live tally.
