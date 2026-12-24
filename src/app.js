@@ -68,20 +68,26 @@ function createApp(options = {}) {
 
   // ---- simulator ----
   function simulateBall(matchId = 'demo') {
-    const balls = matchBalls(matchId);
-    const sb = cricket.scoreboard(balls);
+    const match = findMatch(matchId) || cricket.MATCHES[0];
+    const fmt = cricket.formatOf(match);
+    const balls = matchBalls(match.id);
+    const sb = cricket.scoreboard(balls, match);
     let { epoch, innings } = sb;
-    // innings ends at 20 overs or 10 wickets -> next innings; after innings 2, new epoch (seq keeps rising)
-    if (sb.legalBalls >= cricket.MAX_OVERS * 6 || sb.wickets >= 10) {
-      if (innings === 1) innings = 2; else { epoch += 1; innings = 1; }
+    // Innings ends at the format over cap or 10 wickets -> next innings;
+    // after the final innings a new epoch starts (seq keeps rising).
+    // Chase complete early also ends the match.
+    const chaseDone = innings === fmt.innings && innings > 1 && balls.length &&
+      analytics.insights(balls, match).needed === 0;
+    if (sb.legalBalls >= fmt.maxOvers * 6 || sb.wickets >= 10 || chaseDone) {
+      if (innings < fmt.innings) innings += 1; else { epoch += 1; innings = 1; }
     }
-    const battingTeam = innings === 1 ? cricket.MATCHES[0].teamA : cricket.MATCHES[0].teamB;
-    const bowlingTeam = innings === 1 ? cricket.MATCHES[0].teamB : cricket.MATCHES[0].teamA;
+    const battingTeam = innings % 2 === 1 ? match.teamA : match.teamB;
+    const bowlingTeam = innings % 2 === 1 ? match.teamB : match.teamA;
     const fresh = epoch !== sb.epoch || innings !== sb.innings;
     const cur = fresh ? [] : balls.filter((b) => b.epoch === epoch && b.innings === innings);
     const legalBefore = cur.filter(cricket.isLegal).length;
     const wicketsBefore = cur.filter((b) => b.wicket).length;
-    const outcome = cricket.randomOutcome(options.rng);
+    const outcome = cricket.randomOutcome(options.rng, match.format);
     const ball = {
       matchId, seq: store.nextSeq(matchId), epoch, innings,
       over: Math.floor(legalBefore / 6), ballInOver: (legalBefore % 6) + 1,
@@ -95,18 +101,23 @@ function createApp(options = {}) {
     // Keep the store bounded over weeks of always-live simulation: retain the
     // most recent balls (seq counter is separate and never resets), which is
     // far more than any reconnect-replay window needs.
-    if (store.data.balls.length > 3000) store.data.balls = store.data.balls.slice(-3000);
+    // Bound per match so switching fixtures never starves replay.
+    const mine = store.data.balls.filter((b) => b.matchId === match.id);
+    if (mine.length > 2000) {
+      const drop = new Set(mine.slice(0, mine.length - 2000).map((b) => b.seq));
+      store.data.balls = store.data.balls.filter((b) => b.matchId !== match.id || !drop.has(b.seq));
+    }
     if (store.data.chat.length > 500) store.data.chat = store.data.chat.slice(-500);
-    const after = cricket.scoreboard(matchBalls(matchId));
+    const after = cricket.scoreboard(matchBalls(matchId), match);
     ball.scoreAfter = { runs: after.runs, wickets: after.wickets, overs: after.overs, runRate: after.runRate };
     ball.commentary = ai.templateCommentary(ball); // instant, never blocks the feed
     scorePredictionsIfOverComplete(matchId, ball);
     store.save();
     broadcast(matchId, { type: 'ball', ...ball });
     // G2: innings just ended -> push the grounded 3-highlight summary live.
-    if (after.legalBalls >= cricket.MAX_OVERS * 6 || after.wickets >= 10) {
+    if (after.legalBalls >= fmt.maxOvers * 6 || after.wickets >= 10) {
       broadcast(matchId, { type: 'summary',
-        summary: analytics.inningsSummary(matchBalls(matchId), { epoch: ball.epoch, innings: ball.innings }) });
+        summary: analytics.inningsSummary(matchBalls(matchId), { epoch: ball.epoch, innings: ball.innings, format: match.format }) });
     }
     // optional LLM polish, async and non-blocking
     ai.llmCommentary(ball).then((line) => {
@@ -173,11 +184,24 @@ function createApp(options = {}) {
 
   app.get('/api/matches', async (req, res) => {
     const demo = cricket.MATCHES.map((m) => ({ ...m, source: 'simulator',
-      scoreboard: cricket.scoreboard(matchBalls(m.id)) }));
+      scoreboard: cricket.scoreboard(matchBalls(m.id), m) }));
     const live = await liveData.refresh();
     res.json({ matches: [...demo, ...live.matches],
       liveData: { configured: live.configured, status: live.status, message: live.message,
         lastUpdated: live.lastUpdated, stale: live.stale } });
+  });
+
+  // Full view for ANY match: simulator (with scoreboard) or real fixture
+  // (from the shared CricketData cache — no extra upstream call).
+  app.get('/api/matches/:id', async (req, res) => {
+    const sim = findMatch(req.params.id);
+    if (sim) return res.json({ match: { ...sim, source: 'simulator',
+      scoreboard: cricket.scoreboard(matchBalls(sim.id), sim) } });
+    const live = await liveData.refresh();
+    const real = live.matches.find((m) => m.id === req.params.id);
+    if (real) return res.json({ match: real, liveData: { status: live.status,
+      message: live.message, lastUpdated: live.lastUpdated, stale: live.stale } });
+    return res.status(404).json({ error: 'match not found' });
   });
 
   app.get('/api/matches/:id/balls', requireMatch, (req, res) => {
@@ -187,11 +211,12 @@ function createApp(options = {}) {
 
   app.post('/api/matches/:id/predictions', requireAuth, requireMatch, (req, res) => {
     const { innings, over, bucket } = req.body || {};
-    if (!cricket.BUCKETS.includes(bucket) || ![1, 2].includes(innings)
-      || !Number.isInteger(over) || over < 0 || over >= cricket.MAX_OVERS) {
+    const fmt = cricket.formatOf(findMatch(req.params.id));
+    if (!cricket.BUCKETS.includes(bucket) || !Number.isInteger(innings) || innings < 1 || innings > fmt.innings
+      || !Number.isInteger(over) || over < 0 || over >= fmt.maxOvers) {
       return res.status(400).json({ error: 'innings, over and bucket (0-5|6-10|11+) required' });
     }
-    const sb = cricket.scoreboard(matchBalls(req.params.id));
+    const sb = cricket.scoreboard(matchBalls(req.params.id), findMatch(req.params.id));
     if (!cricket.predictionOpen(sb, innings, over)) {
       return res.status(409).json({ error: 'predictions locked for that over', currentOver: sb.currentOver, innings: sb.innings });
     }
@@ -242,14 +267,15 @@ function createApp(options = {}) {
     // G2 AI innings summary: 3 grounded highlights from stored balls.
     const epoch = Number(req.query.epoch) || undefined;
     const innings = Number(req.query.innings) || undefined;
-    res.json({ summary: analytics.inningsSummary(matchBalls(req.params.id), { epoch, innings }) });
+    res.json({ summary: analytics.inningsSummary(matchBalls(req.params.id), { epoch, innings, format: findMatch(req.params.id).format }) });
   });
 
   app.get('/api/matches/:id/insights', requireMatch, (req, res) => {
     const balls = matchBalls(req.params.id);
-    res.json({ insights: analytics.insights(balls), momentum: analytics.momentumSeries(balls),
-      keyMoments: analytics.keyMoments(balls), matchup: analytics.matchup(balls), pressure: analytics.pressure(balls),
-      phases: analytics.phases(balls), impact: analytics.impactRankings(balls), projection: analytics.projection(balls) });
+    const m = findMatch(req.params.id);
+    res.json({ match: m, insights: analytics.insights(balls, m), momentum: analytics.momentumSeries(balls, m),
+      keyMoments: analytics.keyMoments(balls), matchup: analytics.matchup(balls), pressure: analytics.pressure(balls, m),
+      phases: analytics.phases(balls, m), impact: analytics.impactRankings(balls), projection: analytics.projection(balls, m) });
   });
 
   // Fan poll (JioHotstar pattern): who wins? One vote per fan, live tally.
@@ -257,7 +283,7 @@ function createApp(options = {}) {
     const votes = (store.data.polls || []).filter((v) => v.matchId === req.params.id);
     const tally = { teamA: votes.filter((v) => v.choice === 'teamA').length,
       teamB: votes.filter((v) => v.choice === 'teamB').length };
-    res.json({ poll: { question: 'Who wins this match?', teams: [cricket.MATCHES[0].teamA, cricket.MATCHES[0].teamB], tally, total: votes.length } });
+    const m = findMatch(req.params.id); res.json({ poll: { question: 'Who wins this match?', teams: [m.teamA, m.teamB], tally, total: votes.length } });
   });
   app.post('/api/matches/:id/poll', requireAuth, requireMatch, (req, res) => {
     const { choice } = req.body || {};
@@ -285,10 +311,12 @@ function createApp(options = {}) {
     if (url.pathname !== '/ws') return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => {
       const matchId = url.searchParams.get('matchId') || 'demo';
+      const match = findMatch(matchId);
+      if (!match) { ws.send(JSON.stringify({ type: 'error', error: 'match not found' })); return ws.close(); }
       const since = Number(url.searchParams.get('since') || 0);
       const client = { ws, matchId };
       clients.add(client);
-      ws.send(JSON.stringify({ type: 'hello', matchId, scoreboard: cricket.scoreboard(matchBalls(matchId)) }));
+      ws.send(JSON.stringify({ type: 'hello', matchId, match, scoreboard: cricket.scoreboard(matchBalls(matchId), match) }));
       for (const ball of matchBalls(matchId).filter((b) => b.seq > since)) {
         ws.send(JSON.stringify({ type: 'ball', ...ball, replay: true }));
       }
@@ -300,8 +328,8 @@ function createApp(options = {}) {
   let timer = null;
   function startSimulator(intervalMs = Number(process.env.SIMULATOR_INTERVAL_MS || 2500)) {
     if (timer) return timer;
-    simulateBall('demo'); // always-live from boot
-    timer = setInterval(() => simulateBall('demo'), intervalMs);
+    for (const m of cricket.MATCHES) simulateBall(m.id); // every format live from boot
+    timer = setInterval(() => { for (const m of cricket.MATCHES) simulateBall(m.id); }, intervalMs);
     timer.unref?.();
     return timer;
   }

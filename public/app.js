@@ -1,15 +1,22 @@
 'use strict';
-/* Krikbuzz Live v6 client: cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v11 client: match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
 let token = localStorage.getItem('krikbuzz-token') || '';
 let user = JSON.parse(localStorage.getItem('krikbuzz-user') || 'null');
-let lastSeq = Number(localStorage.getItem('krikbuzz-seq') || 0);
+const hashMatch = decodeURIComponent((location.hash.match(/match=([^&]+)/) || [])[1] || '');
+let currentMatchId = hashMatch && !hashMatch.startsWith('live-') ? hashMatch : 'demo';
+let currentMatch = null;
+let allMatches = [];
+let matchFilter = 'all';
+let wsRef = null; let wsToken = 0;
+const seqMap = () => { try { return JSON.parse(localStorage.getItem('krikbuzz-seq-map') || '{}'); } catch { return {}; } };
+let lastSeq = Number(seqMap()[currentMatchId] || 0);
 let state = null;
 let notifyOn = localStorage.getItem('krikbuzz-notify') === '1';
-const seen = new Set();
-const ballHistory = []; // current epoch, both innings, for wagon/manhattan/worm
+let seen = new Set();
+let ballHistory = []; // current epoch, both innings, for wagon/manhattan/worm
 let displayedRuns = null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastUpdateAt = 0;
@@ -67,27 +74,120 @@ tabs.forEach((tab, i) => {
   });
 });
 
-/* ---------- real matches ---------- */
-async function refreshRealMatches() {
+/* ---------- match browser: every match, every format ---------- */
+const fmtLabel = (f) => ({ TEST: 'Test', T20: 'T20', ODI: 'ODI' })[String(f || '').toUpperCase()] || (f || 'Match');
+function matchScoreLine(m) {
+  if (m.source === 'simulator' && m.scoreboard?.lastSeq) {
+    const sb = m.scoreboard;
+    return `${sb.battingTeam} ${sb.runs}/${sb.wickets} (${sb.overs} ov) · innings ${sb.innings}`;
+  }
+  return m.score || m.statusText || 'Score to come';
+}
+function renderBrowser() {
+  const q = ($('match-search')?.value || '').toLowerCase().trim();
+  const list = allMatches.filter((m) => {
+    const f = matchFilter;
+    const okFilter = f === 'all' ? true
+      : f === 'live' || f === 'completed' ? m.status === f
+      : f === 'live-api' || f === 'simulator' ? m.source === f
+      : String(m.format || '').toUpperCase() === f;
+    const hay = `${m.title} ${m.teamA || ''} ${m.teamB || ''} ${m.venue || ''} ${m.format || ''}`.toLowerCase();
+    return okFilter && (!q || hay.includes(q));
+  });
+  $('match-browser').innerHTML = list.length ? list.map((m) => `<li>
+    <button type="button" class="match-card${m.id === currentMatchId ? ' selected' : ''}" data-match="${esc(m.id)}"
+      aria-label="Open ${esc(m.title)}">
+      <span class="mc-top"><span class="badge ${m.source === 'live-api' ? 'badge-live' : 'badge-demo'}">${m.source === 'live-api' ? 'REAL' : 'SIMULATOR'}</span>
+      <span class="badge">${esc(fmtLabel(m.format))}</span>
+      <span class="mc-status ${esc(m.status)}">${m.status === 'live' ? '● LIVE' : esc(String(m.status || '').toUpperCase())}</span></span>
+      <span class="mc-title">${esc(m.title)}</span>
+      <span class="mc-score">${esc(matchScoreLine(m))}</span>
+      <span class="mc-meta">${esc([m.venue, m.date ? new Date(m.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''].filter(Boolean).join(' · '))}</span>
+    </button></li>`).join('')
+    : '<li class="muted browser-empty">No matches match that search/filter. Try “All”.</li>';
+  document.querySelectorAll('.match-card').forEach((b) =>
+    b.addEventListener('click', () => openMatch(b.dataset.match)));
+}
+async function refreshMatches() {
   try {
-    const data = await api('/api/live-matches');
-    $('real-skeleton')?.remove();
-    $('real-status').textContent = data.message || '';
-    $('real-matches').innerHTML = data.matches.length ? data.matches.map((m) => `<li>
-      <div class="match-title">${esc(m.title)} <span class="badge badge-live">${esc(m.status.toUpperCase())}</span></div>
-      ${m.score ? `<div class="match-score">${esc(m.score)}</div>` : ''}
-      <div class="match-meta">${esc([m.format, m.venue, m.date && new Date(m.date).toLocaleString()].filter(Boolean).join(' · '))}</div>
-      ${m.statusText ? `<div class="match-meta">${esc(m.statusText)}</div>` : ''}
-    </li>`).join('')
-      : '<li class="muted">No real matches to show right now — the demo simulator above is live.</li>';
-    $('real-updated').textContent = data.lastUpdated
-      ? `Last updated ${new Date(data.lastUpdated).toLocaleTimeString()}${data.stale ? ' (stale cache)' : ''} · source: CricketData.org`
-      : 'Not fetched yet.';
+    const data = await api('/api/matches');
+    allMatches = data.matches || [];
+    const live = allMatches.filter((m) => m.status === 'live').length;
+    const real = allMatches.filter((m) => m.source === 'live-api').length;
+    $('matches-status').textContent =
+      `${allMatches.length} matches · ${live} live · ${real} real from CricketData · tap any match to open it`;
+    $('real-updated').textContent = data.liveData?.lastUpdated
+      ? `Real fixtures updated ${new Date(data.liveData.lastUpdated).toLocaleTimeString()}${data.liveData.stale ? ' (stale cache)' : ''} · ${data.liveData.message || ''}`
+      : (data.liveData?.message || '');
+    const cur = allMatches.find((m) => m.id === currentMatchId);
+    if (cur && cur.source === 'simulator') { currentMatch = cur; renderHeroMeta(); }
+    renderBrowser();
+    if (hashMatch.startsWith('live-')) openMatch(hashMatch, { scroll: false });
   } catch {
-    $('real-skeleton')?.remove();
-    $('real-status').textContent = 'Real-match feed unreachable right now; the demo simulator above is live.';
+    $('matches-status').textContent = 'Match list unreachable right now — the simulator below is still live.';
   }
 }
+function renderHeroMeta() {
+  if (!currentMatch) return;
+  $('score-h').innerHTML = `${esc(currentMatch.teamA)} <span class="vs">vs</span> ${esc(currentMatch.teamB)}`;
+  $('hero-eyebrow').innerHTML = `${esc(fmtLabel(currentMatch.format))} · ${esc(currentMatch.venue || '')} · <span class="badge badge-demo">DEMO SIMULATOR</span>`;
+  if ($('poll-a')) $('poll-a').textContent = currentMatch.teamA;
+  if ($('poll-b')) $('poll-b').textContent = currentMatch.teamB;
+}
+function openMatch(id, opts = {}) {
+  const m = allMatches.find((x) => x.id === id);
+  if (!m) return;
+  history.replaceState(null, '', `#match=${encodeURIComponent(id)}`);
+  if (m.source === 'live-api') return openRealMatch(m, opts);
+  $('real-detail').hidden = true;
+  $('match-view').hidden = false;
+  if (id !== currentMatchId) switchSimulator(m);
+  else { currentMatch = m; renderHeroMeta(); renderBrowser(); }
+  if (opts.scroll !== false) $('match-view').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+}
+function openRealMatch(m, opts = {}) {
+  $('match-view').hidden = true;
+  const el = $('real-detail');
+  el.hidden = false;
+  const innings = (m.innings || []).length ? `<div class="innings-list">${m.innings.map((i) => `
+    <div class="innings-row"><span>${esc(i.inning)}</span><b>${i.runs}/${i.wickets}${i.overs ? ` <small>(${esc(i.overs)} ov)</small>` : ''}</b></div>`).join('')}</div>`
+    : '<p class="muted">No innings score published yet for this fixture.</p>';
+  $('real-detail-body').innerHTML = `
+    <p class="eyebrow">${esc(fmtLabel(m.format))} · ${esc(m.venue || 'Venue TBC')} · <span class="badge badge-live">REAL · CRICKETDATA</span></p>
+    <h2 id="real-detail-h">${esc(m.title)}</h2>
+    <p class="real-status-line"><span class="mc-status ${esc(m.status)}">${m.status === 'live' ? '● LIVE' : esc(String(m.status || '').toUpperCase())}</span>
+    ${m.date ? ` · ${esc(new Date(m.date).toLocaleString())}` : ''}</p>
+    ${innings}
+    ${m.statusText ? `<p class="equation">${esc(m.statusText)}</p>` : ''}
+    <p class="muted small">Real fixture from CricketData.org, refreshed on a quota-safe cache (about every 15 minutes on the free tier) — so this is innings-level, not ball-by-ball. For ball-by-ball play, predictions, chat and Ask AI, open a simulator match above.</p>`;
+  renderBrowser();
+  if (opts.scroll !== false) el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+}
+$('real-back')?.addEventListener('click', () => {
+  $('real-detail').hidden = true;
+  $('match-view').hidden = false;
+  history.replaceState(null, '', `#match=${encodeURIComponent(currentMatchId)}`);
+  document.querySelector('.browser')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+});
+function switchSimulator(m) {
+  currentMatchId = m.id;
+  currentMatch = m;
+  lastSeq = Number(seqMap()[m.id] || 0);
+  seen = new Set(); ballHistory = []; state = null; displayedRuns = null;
+  $('feed').innerHTML = '<li class="muted">Waiting for the first ball…</li>';
+  $('chat').innerHTML = '<li class="muted">No messages yet. Say hello!</li>';
+  $('scoreboard').innerHTML = '<p class="muted">Loading live score…</p>';
+  renderHeroMeta(); renderBrowser();
+  loadHistory(); refreshLeaderboard(); refreshPoll(); refreshSummary(); refreshInsights();
+  api(`/api/matches/${currentMatchId}/chat`).then(({ messages }) => messages.forEach(addChat)).catch(() => {});
+  connect();
+}
+$('match-search')?.addEventListener('input', renderBrowser);
+document.querySelectorAll('.chip-filter').forEach((b) => b.addEventListener('click', () => {
+  matchFilter = b.dataset.filter;
+  document.querySelectorAll('.chip-filter').forEach((x) => x.classList.toggle('on', x === b));
+  renderBrowser();
+}));
 
 /* ---------- hero scoreboard + insights ---------- */
 function renderScore(sb) {
@@ -188,14 +288,14 @@ function refreshInsights() {
   clearTimeout(insightsTimer);
   insightsTimer = setTimeout(async () => {
     try {
-      const data = await api('/api/matches/demo/insights');
+      const data = await api(`/api/matches/${currentMatchId}/insights`);
       renderInsights(data.insights, data.momentum);
     } catch { /* keep last shown; offline scorecard remains */ }
   }, 250);
 }
 async function refreshSummary() {
   try {
-    const { summary } = await api('/api/matches/demo/summary');
+    const { summary } = await api(`/api/matches/${currentMatchId}/summary`);
     renderSummary(summary);
   } catch { $('summary').innerHTML = '<p class="muted">Summary unavailable right now.</p>'; }
 }
@@ -303,7 +403,8 @@ function renderWorm() {
     return oversOf(ballHistory.filter((b) => b.innings === inn)).map((o) => ({ over: o.over, cum: cum += o.runs }));
   }).filter((s) => s.length);
   const max = Math.max(60, ...series.flatMap((s) => s.map((p) => p.cum)));
-  const x = (ov) => 14 + (ov / 19) * (W - 28);
+  const maxOv = ({ T20: 19, ODI: 49, TEST: 89 })[String(currentMatch?.format || 'T20').toUpperCase()] || 19;
+  const x = (ov) => 14 + (ov / maxOv) * (W - 28);
   const y = (v) => base - (v / max) * (base - 16);
   let g = `<line x1="8" y1="${base}" x2="${W - 8}" y2="${base}" stroke="rgba(255,248,225,.35)"/>
     <text x="${W - 10}" y="14" text-anchor="end" fill="rgba(255,248,225,.6)" font-size="9">${max} runs</text>`;
@@ -408,7 +509,7 @@ function confettiBurst(isWicket) {
 }
 async function loadHistory() {
   try {
-    const { balls } = await api('/api/matches/demo/balls?since=0');
+    const { balls } = await api(`/api/matches/${currentMatchId}/balls?since=0`);
     const epoch = balls[balls.length - 1]?.epoch;
     balls.filter((b) => b.epoch === epoch).slice(-300).forEach((b) => {
       if (!ballHistory.some((x) => x.seq === b.seq)) ballHistory.push(b);
@@ -420,11 +521,12 @@ async function loadHistory() {
 
 /* ---------- feed / chat / leaderboard ---------- */
 function addBall(ball) {
+  if (ball.matchId && ball.matchId !== currentMatchId) return;
   if (seen.has(ball.seq)) return;
   seen.add(ball.seq);
   trackBall(ball);
   lastSeq = Math.max(lastSeq, ball.seq);
-  localStorage.setItem('krikbuzz-seq', String(lastSeq));
+  try { const map = seqMap(); map[currentMatchId] = lastSeq; localStorage.setItem('krikbuzz-seq-map', JSON.stringify(map)); } catch {}
   const feed = $('feed');
   feed.querySelector('.muted')?.remove();
   const li = document.createElement('li');
@@ -457,28 +559,40 @@ function addChat(m) {
 }
 async function refreshLeaderboard() {
   try {
-    const { leaderboard } = await api('/api/matches/demo/leaderboard');
+    const { leaderboard } = await api(`/api/matches/${currentMatchId}/leaderboard`);
     $('leaderboard').innerHTML = leaderboard.length
       ? leaderboard.map((r, i) => `<li>${i === 0 ? '👑 ' : ''}${esc(r.name)} — ${r.points} pts (${r.correct} exact)</li>`).join('')
       : '<li class="muted">No scored predictions yet.</li>';
   } catch { /* keep last shown */ }
 }
 function connect() {
+  const tokenAtStart = ++wsToken;
+  if (wsRef) { try { wsRef.close(); } catch {} wsRef = null; }
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${location.host}/ws?matchId=demo&since=${lastSeq}`);
-  ws.onopen = () => setConn('Live · demo simulator', 'live');
+  const ws = new WebSocket(`${proto}://${location.host}/ws?matchId=${encodeURIComponent(currentMatchId)}&since=${lastSeq}`);
+  wsRef = ws;
+  ws.onopen = () => { if (tokenAtStart === wsToken) setConn(`Live · ${currentMatch ? fmtLabel(currentMatch.format) + ' simulator' : 'simulator'}`, 'live'); };
   ws.onmessage = (ev) => {
+    if (tokenAtStart !== wsToken) return;
     const msg = JSON.parse(ev.data);
-    if (msg.type === 'hello') { renderScore(msg.scoreboard); refreshInsights(); refreshSummary(); }
+    if (msg.type === 'hello') {
+      if (msg.match) { currentMatch = msg.match; renderHeroMeta(); }
+      renderScore(msg.scoreboard); refreshInsights(); refreshSummary();
+    }
     if (msg.type === 'ball') { addBall(msg); refreshLeaderboard(); }
     if (msg.type === 'chat') addChat(msg);
+    if (msg.type === 'poll') refreshPoll();
     if (msg.type === 'summary') renderSummary(msg.summary);
     if (msg.type === 'commentary') {
       const el = document.querySelector(`#ball-${msg.seq} .comm`);
       if (el) el.textContent = msg.commentary;
     }
   };
-  ws.onclose = () => { setConn('Reconnecting… replay will catch you up', 'down'); setTimeout(connect, 1500); };
+  ws.onclose = () => {
+    if (tokenAtStart !== wsToken) return; // intentional switch
+    setConn('Reconnecting… replay will catch you up', 'down');
+    setTimeout(() => { if (tokenAtStart === wsToken) connect(); }, 1500);
+  };
   ws.onerror = () => ws.close();
 }
 
@@ -547,7 +661,7 @@ $('auth-form').addEventListener('submit', async (e) => {
 document.querySelectorAll('.bucket').forEach((btn) => btn.addEventListener('click', async () => {
   if (!token) { $('pred-msg').textContent = 'Log in first (Live tab) to predict.'; return; }
   try {
-    await api('/api/matches/demo/predictions', { method: 'POST', body: JSON.stringify({
+    await api(`/api/matches/${currentMatchId}/predictions`, { method: 'POST', body: JSON.stringify({
       innings: Number($('pred-target').dataset.innings), over: Number($('pred-target').dataset.over),
       bucket: btn.dataset.bucket }) });
     $('pred-msg').textContent = `Prediction locked: ${btn.dataset.bucket} runs. Good luck!`;
@@ -557,13 +671,13 @@ $('chat-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!token) { $('chat-msg').textContent = 'Log in first (Live tab) to chat.'; return; }
   try {
-    await api('/api/matches/demo/chat', { method: 'POST', body: JSON.stringify({ text: $('chat-text').value }) });
+    await api(`/api/matches/${currentMatchId}/chat`, { method: 'POST', body: JSON.stringify({ text: $('chat-text').value }) });
     $('chat-text').value = ''; $('chat-msg').textContent = '';
   } catch (err) { $('chat-msg').textContent = err.message; }
 });
 async function ask(question, byVoice) {
   try {
-    const { answer } = await api('/api/matches/demo/ask', { method: 'POST', body: JSON.stringify({ question }) });
+    const { answer } = await api(`/api/matches/${currentMatchId}/ask`, { method: 'POST', body: JSON.stringify({ question }) });
     $('ask-answer').textContent = answer;
     if (byVoice) speak(answer);
   } catch (err) { $('ask-answer').textContent = err.message; }
@@ -581,9 +695,9 @@ try {
 } catch {}
 renderAuth();
 renderNotifyBtn();
-refreshRealMatches();
-setInterval(refreshRealMatches, 60000);
-api('/api/matches/demo/chat').then(({ messages }) => messages.forEach(addChat)).catch(() => {});
+refreshMatches();
+setInterval(refreshMatches, 30000);
+api(`/api/matches/${currentMatchId}/chat`).then(({ messages }) => messages.forEach(addChat)).catch(() => {});
 refreshLeaderboard();
 loadHistory();
 connect();
@@ -596,7 +710,15 @@ $('theme-btn').addEventListener('click', () => {
 });
 if (document.documentElement.dataset.theme === 'light') $('theme-btn').textContent = '☾';
 document.querySelectorAll('#bottom-nav button').forEach((b) =>
-  b.addEventListener('click', () => { selectTab($(b.dataset.tab)); window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); }));
+  b.addEventListener('click', () => {
+    if (b.dataset.action === 'matches') {
+      document.querySelector('.browser')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+      return;
+    }
+    $('real-detail').hidden = true; $('match-view').hidden = false;
+    selectTab($(b.dataset.tab));
+    $('match-view')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+  }));
 let touchX = null;
 $('swipe-zone').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
 $('swipe-zone').addEventListener('touchend', (e) => {
@@ -615,31 +737,6 @@ if ('serviceWorker' in navigator) {
 }
 
 /* ---------- v7: research-driven refinements ---------- */
-let realMatchesCache = []; let realFilter = 'all';
-const origRefreshReal = refreshRealMatches;
-refreshRealMatches = async function () {
-  try { const d = await api('/api/live-matches'); realMatchesCache = d.matches || []; } catch {}
-  await origRefreshReal(); renderRealFiltered();
-};
-function renderRealFiltered() {
-  const q = ($('real-search')?.value || '').toLowerCase();
-  const list = realMatchesCache.filter((m) =>
-    (realFilter === 'all' || m.status === realFilter) &&
-    (!q || `${m.title} ${m.venue || ''} ${m.format || ''}`.toLowerCase().includes(q)));
-  if (realMatchesCache.length) $('real-matches').innerHTML = list.length ? list.map((m) => `<li>
-    <div class="match-title">${esc(m.title)} <span class="badge badge-live">${esc(m.status.toUpperCase())}</span></div>
-    ${m.score ? `<div class="match-score">${esc(m.score)}</div>` : ''}
-    <div class="match-meta">${esc([m.format, m.venue].filter(Boolean).join(' · '))}</div>
-    ${m.statusText ? `<div class="match-meta">${esc(m.statusText)}</div>` : ''}</li>`).join('')
-    : '<li class="muted">No matches match that search/filter.</li>';
-}
-$('real-search')?.addEventListener('input', renderRealFiltered);
-document.querySelectorAll('.filter-btn').forEach((b) => b.addEventListener('click', () => {
-  realFilter = b.dataset.filter;
-  document.querySelectorAll('.filter-btn').forEach((x) => x.classList.toggle('on', x === b));
-  renderRealFiltered();
-}));
-
 function drawSpark(points) {
   const cv = $('wp-spark'); if (!cv || points.length < 2) return;
   const dpr = devicePixelRatio || 1, w = cv.clientWidth || 520, h = 64;
@@ -692,11 +789,11 @@ function renderV8(data) {
 const origRefreshInsights = refreshInsights;
 refreshInsights = function () {
   origRefreshInsights();
-  setTimeout(async () => { try { const d = await api('/api/matches/demo/insights'); renderV7(d); renderV8(d); } catch {} }, 300);
+  setTimeout(async () => { try { const d = await api(`/api/matches/${currentMatchId}/insights`); renderV7(d); renderV8(d); } catch {} }, 300);
 };
 async function refreshPoll() {
   try {
-    const { poll } = await api('/api/matches/demo/poll');
+    const { poll } = await api(`/api/matches/${currentMatchId}/poll`);
     const pct = poll.total ? Math.round(poll.tally.teamA / poll.total * 100) : 50;
     $('poll-fill').style.width = pct + '%';
     $('poll-result').textContent = poll.total
@@ -706,7 +803,7 @@ async function refreshPoll() {
 }
 document.querySelectorAll('.poll-btn').forEach((b) => b.addEventListener('click', async () => {
   if (!token) { $('poll-result').textContent = 'Log in first (below) to vote in the fan poll.'; return; }
-  try { await api('/api/matches/demo/poll', { method:'POST', body: JSON.stringify({ choice: b.dataset.choice }) }); refreshPoll(); }
+  try { await api(`/api/matches/${currentMatchId}/poll`, { method:'POST', body: JSON.stringify({ choice: b.dataset.choice }) }); refreshPoll(); }
   catch (e) { $('poll-result').textContent = e.message; }
 }));
 refreshPoll(); setInterval(refreshPoll, 15000);
@@ -720,7 +817,7 @@ $('share-btn')?.addEventListener('click', async () => {
   c.fillStyle = g; c.fillRect(0,0,1080,1350);
   c.fillStyle = '#e8c15a'; c.font = '900 54px system-ui'; c.fillText('KRIKBUZZ LIVE', 70, 130);
   c.fillStyle = '#9db8ad'; c.font = '600 34px system-ui';
-  c.fillText('Chennai Kings vs Mumbai Stars · T20 · Chepauk', 70, 190);
+  c.fillText(currentMatch ? `${currentMatch.teamA} vs ${currentMatch.teamB} · ${fmtLabel(currentMatch.format)} · ${currentMatch.venue || ''}` : 'Live cricket', 70, 190);
   c.fillStyle = '#fff8e1'; c.font = '900 190px system-ui';
   c.fillText(state ? `${state.runs}/${state.wickets}` : '—', 70, 430);
   c.fillStyle = '#e8c15a'; c.font = '800 52px system-ui';

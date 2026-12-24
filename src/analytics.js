@@ -7,7 +7,8 @@
  * is generated or fetched. The win-probability model is a transparent
  * logistic heuristic (documented in ARCHITECTURE.md), not a black box.
  */
-const { scoreboard, isLegal, MAX_OVERS } = require('./cricket');
+const { scoreboard, isLegal, FORMATS } = require('./cricket');
+const fmtOf = (opts={}) => FORMATS[String(opts.format||'T20').toUpperCase()] || FORMATS.T20;
 
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 const clamp01 = (x) => Math.min(0.99, Math.max(0.01, x));
@@ -30,7 +31,8 @@ function totals(cur) {
  * compare with par. Innings 2: runs needed vs balls/wickets left and
  * required rate vs scoring rate. Decided chases return 0/1 (draw 0.5).
  */
-function winProbability(balls) {
+function winProbability(balls, opts = {}) {
+  const fmt = fmtOf(opts); const MAX_OVERS = fmt.maxOvers; const PAR = fmt.parScore;
   if (!balls.length) return { batting: 0.5, bowling: 0.5, basis: 'no balls yet' };
   const sb = scoreboard(balls);
   const cur = inningsBalls(balls, sb.epoch, sb.innings);
@@ -39,8 +41,10 @@ function winProbability(balls) {
   const wicketsLeft = Math.max(0, 10 - t.wickets);
   const rr = t.legalBalls ? t.runs / (t.legalBalls / 6) : 0;
 
-  if (sb.innings === 2) {
-    const first = totals(inningsBalls(balls, sb.epoch, 1));
+  if (sb.innings === fmt.innings && sb.innings > 1) {
+    const first = fmt.innings === 4
+      ? { runs: totals(inningsBalls(balls, sb.epoch, 1)).runs + totals(inningsBalls(balls, sb.epoch, 3)).runs - totals(inningsBalls(balls, sb.epoch, 2)).runs }
+      : totals(inningsBalls(balls, sb.epoch, 1));
     const target = first.runs + 1;
     const needed = target - t.runs;
     if (needed <= 0) return { batting: 1, bowling: 0, basis: 'target reached', target, needed: 0 };
@@ -61,22 +65,22 @@ function winProbability(balls) {
   // Blend current rate with par rate early (2 dot balls must not tank it);
   // the observed rate dominates as the innings progresses.
   const weight = Math.min(1, t.legalBalls / 60);
-  const expectedRate = weight * rr + (1 - weight) * (PAR_SCORE / MAX_OVERS);
+  const expectedRate = weight * rr + (1 - weight) * (PAR / MAX_OVERS);
   const projected = t.runs + (ballsLeft / 6) * expectedRate * wicketFactor;
-  const batting = clamp01(sigmoid((projected - PAR_SCORE) / 16));
+  const batting = clamp01(sigmoid((projected - PAR) / (PAR/10)));
   return { batting: +batting.toFixed(3), bowling: +(1 - batting).toFixed(3),
-    basis: `projected ${Math.round(projected)} vs par ${PAR_SCORE}`, projected: Math.round(projected) };
+    basis: `projected ${Math.round(projected)} vs par ${PAR}`, projected: Math.round(projected) };
 }
 
 /** Win-probability + runs momentum sampled after every ball of this innings. */
-function momentumSeries(balls) {
+function momentumSeries(balls, opts = {}) {
   if (!balls.length) return [];
   const sb = scoreboard(balls);
   const start = balls.findIndex((b) => b.epoch === sb.epoch && b.innings === sb.innings);
   const points = [];
   for (let i = Math.max(0, start); i < balls.length; i++) {
     const upto = balls.slice(0, i + 1);
-    const wp = winProbability(upto);
+    const wp = winProbability(upto, opts);
     const prev = points.length ? points[points.length - 1].winProb : 0.5;
     points.push({ seq: balls[i].seq, over: balls[i].over, ballInOver: balls[i].ballInOver,
       runs: balls[i].runs, wicket: !!balls[i].wicket, winProb: wp.batting,
@@ -93,14 +97,17 @@ function topBy(cur, pred, key, value) {
 }
 
 /** Live insight cards: RRR, partnership, last 10 balls, top scorer/bowler. */
-function insights(balls) {
+function insights(balls, opts = {}) {
+  const fmt = fmtOf(opts); const MAX_OVERS = fmt.maxOvers;
   const sb = scoreboard(balls);
   const cur = balls.length ? inningsBalls(balls, sb.epoch, sb.innings) : [];
   const t = totals(cur);
   const ballsLeft = Math.max(0, MAX_OVERS * 6 - t.legalBalls);
   let target = null; let requiredRate = null; let needed = null;
-  if (sb.innings === 2 && balls.length) {
-    target = totals(inningsBalls(balls, sb.epoch, 1)).runs + 1;
+  if (sb.innings === fmt.innings && sb.innings > 1 && balls.length) {
+    target = (fmt.innings === 4
+      ? totals(inningsBalls(balls, sb.epoch, 1)).runs + totals(inningsBalls(balls, sb.epoch, 3)).runs - totals(inningsBalls(balls, sb.epoch, 2)).runs
+      : totals(inningsBalls(balls, sb.epoch, 1)).runs) + 1;
     needed = Math.max(0, target - t.runs);
     requiredRate = ballsLeft ? +(needed / (ballsLeft / 6)).toFixed(2) : null;
   }
@@ -119,7 +126,7 @@ function insights(balls) {
   const topBowler = topBy(cur, (b) => b.wicket, 'bowler', () => 1);
   const boundaries = cur.filter((b) => b.runs === 4 || b.runs === 6).length;
   return {
-    scoreboard: sb, winProbability: winProbability(balls),
+    scoreboard: sb, winProbability: winProbability(balls, opts), format: fmt.label, maxOvers: fmt.maxOvers,
     target, needed, ballsLeft, requiredRate,
     partnership, last10,
     topScorer: topScorer && { name: topScorer.name, runs: topScorer.value },
@@ -150,7 +157,7 @@ function inningsSummary(balls, opts = {}) {
   const battingTeam = cur[cur.length - 1].battingTeam;
   const overs = `${Math.floor(t.legalBalls / 6)}.${t.legalBalls % 6}`;
   const runRate = t.legalBalls ? +(t.runs / (t.legalBalls / 6)).toFixed(2) : 0;
-  const complete = t.legalBalls >= MAX_OVERS * 6 || t.wickets >= 10;
+  const complete = t.legalBalls >= fmtOf(opts).maxOvers * 6 || t.wickets >= 10;
   const topScorer = topBy(cur, (b) => !b.extra, 'batter', (b) => b.runs);
   const topBowler = topBy(cur, (b) => b.wicket, 'bowler', () => 1);
   const fours = cur.filter((b) => b.runs === 4).length;
@@ -234,9 +241,9 @@ function matchup(balls) {
 }
 
 /** Pressure meter 0-100 for batting side: RRR gap + wickets + dot-ball rate. */
-function pressure(balls) {
+function pressure(balls, opts = {}) {
   if (!balls.length) return { score: 0, label: 'Calm', basis: 'no balls yet' };
-  const ins = insights(balls);
+  const ins = insights(balls, opts);
   const cur = inningsBalls(balls, ins.scoreboard.epoch, ins.scoreboard.innings);
   const legal = cur.filter(isLegal);
   const dotRate = legal.length ? legal.filter((b) => b.runs === 0 && !b.wicket).length / legal.length : 0;
@@ -250,8 +257,17 @@ function pressure(balls) {
 }
 /** v8: phase breakdown — powerplay (1-6), middle (7-15), death (16-20).
  * Pattern from Krickit/CricFlow phase analysis. Grounded in stored balls. */
-function phases(balls) {
-  const defs = [
+function phases(balls, opts = {}) {
+  const f = String(opts.format || 'T20').toUpperCase();
+  const defs = f === 'ODI' ? [
+    { key: 'powerplay', label: 'Powerplay (1–10)', from: 0, to: 9 },
+    { key: 'middle', label: 'Middle (11–40)', from: 10, to: 39 },
+    { key: 'death', label: 'Death (41–50)', from: 40, to: 49 },
+  ] : f === 'TEST' ? [
+    { key: 'session1', label: 'Session 1 (1–30)', from: 0, to: 29 },
+    { key: 'session2', label: 'Session 2 (31–60)', from: 30, to: 59 },
+    { key: 'session3', label: 'Session 3 (61–90)', from: 60, to: 89 },
+  ] : [
     { key: 'powerplay', label: 'Powerplay (1–6)', from: 0, to: 5 },
     { key: 'middle', label: 'Middle (7–15)', from: 6, to: 14 },
     { key: 'death', label: 'Death (16–20)', from: 15, to: 19 },
@@ -303,12 +319,13 @@ function impactRankings(balls) {
 /** v8: session projection + fall of wickets (AllCric session projection /
  * ESPNcricinfo scorecard pattern). Projection bands at current rate,
  * +/- 15% rate swing, wickets-adjusted. Grounded, labelled estimate. */
-function projection(balls) {
+function projection(balls, opts = {}) {
+  const fmt = fmtOf(opts); const MAX_OVERS = fmt.maxOvers;
   const sb = scoreboard(balls);
   const cur = balls.length ? inningsBalls(balls, sb.epoch, sb.innings) : [];
   const t = totals(cur);
   const ballsLeft = Math.max(0, MAX_OVERS * 6 - t.legalBalls);
-  const rr = t.legalBalls ? t.runs / (t.legalBalls / 6) : PAR_SCORE / MAX_OVERS;
+  const rr = t.legalBalls ? t.runs / (t.legalBalls / 6) : fmt.parScore / MAX_OVERS;
   const wicketsLeft = Math.max(0, 10 - t.wickets);
   const wicketFactor = 0.55 + 0.45 * (wicketsLeft / 10);
   const at = (mult) => Math.round(t.runs + (ballsLeft / 6) * rr * mult * wicketFactor);

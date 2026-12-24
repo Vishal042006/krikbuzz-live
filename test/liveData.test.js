@@ -118,7 +118,8 @@ test('no-key endpoints still work (judge-safe fallback)', async () => {
     assert.equal(live.status, 'no-key');
     assert.deepEqual(live.matches, []);
     const all = await (await fetch(`${base}/api/matches`)).json();
-    assert.equal(all.matches.length, 1);
+    assert.equal(all.matches.length, 4); // simulator fixtures across T20/ODI/Test
+    assert.deepEqual([...new Set(all.matches.map((m) => m.format))].sort(), ['ODI', 'T20', 'TEST']);
     assert.equal(all.matches[0].source, 'simulator');
   } finally { ctx.stop(); ctx.server.close(); }
 });

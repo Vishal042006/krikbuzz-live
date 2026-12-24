@@ -19,21 +19,21 @@ test('v10 keeps every feature surface (no feature removed in cleanup)', () => {
   const ids = ['scoreboard','equation','last10','wp-fill','wp-spark','pitch','stat-grid',
     'wagon','manhattan','worm','key-moments','matchup','pressure-fill','poll-fill',
     'phases','projection','impact','fow','players','timeline','momentum','summary',
-    'auth-form','feed','leaderboard','chat','ask-form','voice-btn','real-matches',
-    'real-search','share-btn','notify-btn','theme-btn','bottom-nav','mini-bar'];
+    'auth-form','feed','leaderboard','chat','ask-form','voice-btn','match-browser',
+    'match-search','share-btn','notify-btn','theme-btn','bottom-nav','mini-bar'];
   for (const id of ids) assert.match(html, new RegExp(`id="${id}"`), id);
-  for (const tab of ['live','commentary','predictions','chat','ask','real']) {
+  for (const tab of ['live','commentary','predictions','chat','ask']) {
     assert.match(html, new RegExp(`id="tab-${tab}"`), tab);
     assert.match(html, new RegExp(`id="panel-${tab}"`), tab);
   }
 });
 
-test('v10 calm design system: flat surfaces, reduced motion, v10 cache', () => {
+test('v10 calm design system: flat surfaces, reduced motion, current cache', () => {
   const css = pub('style.css');
   assert.match(css, /--surface:/);
   assert.match(css, /prefers-reduced-motion/);
   assert.doesNotMatch(css, /mix-blend-mode/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v10/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v11/);
 });
 
 test('v10 contract intact: health exact, shell served', async () => {

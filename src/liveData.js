@@ -44,12 +44,18 @@ function normalizeMatch(raw) {
     teamA: teams[0] || '',
     teamB: teams[1] || '',
     teams,
-    format: str(raw.matchType).toUpperCase(),
+    format: ({ t20: 'T20', odi: 'ODI', test: 'TEST' })[str(raw.matchType).toLowerCase()] || str(raw.matchType).toUpperCase() || 'MATCH',
     venue: str(raw.venue),
     date: str(raw.dateTimeGMT || raw.date),
     status,
     statusText: str(raw.status),
     scoreStrings,
+    innings: score.filter((x) => x && typeof x === 'object').map((x) => ({
+      inning: str(x.inning) || 'Innings',
+      runs: Number.isFinite(Number(x.r)) ? Number(x.r) : 0,
+      wickets: Number.isFinite(Number(x.w)) ? Number(x.w) : 0,
+      overs: x.o === null || x.o === undefined ? '' : String(x.o),
+    })),
     score: scoreStrings.join(' · '),
   };
 }

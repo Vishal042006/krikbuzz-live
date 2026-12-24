@@ -21,7 +21,7 @@ test('v9 live title, freshness ticker, big-event announcements', () => {
   assert.match(js, /addEventListener\('offline'/);
   assert.match(js, /need \$\{ins\.needed\} off \$\{ins\.ballsLeft\} balls/);
   assert.match(js, /!ball\.replay && \(ball\.wicket \|\| ball\.runs >= 4\)/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v10/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v11/);
 });
 test('v9 contract intact: health exact, shell served', async () => {
   const ctx = createApp({ dataFile: null, cricketApiKey: '' });

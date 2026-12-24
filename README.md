@@ -4,7 +4,7 @@ A real-time cricket match centre with AI — **real fixtures from the
 CricketData.org (CricAPI) live API** plus a clearly-labelled **demo simulator
 match** for ball-by-ball WebSocket play, over predictions with leaderboard,
 moderated fan chat, and grounded "Ask the match". Built for India AI Open
-Round 2 (Full Stack Developer · Build). Version 10.0.0 — v10 clean professional UI: flat surfaces, one gold accent, segmented tabs, grouped Live sections (Match insights / Players & overs / AI summary & fan zone), calm subtle motion; every feature kept.
+Round 2 (Full Stack Developer · Build). Version 11.0.0 — v11 match navigation: browse/search/filter every match (T20, ODI, Test; real CricketData fixtures + labelled simulator fixtures), tap any match to open its full view; simulator switching carries ball-by-ball, predictions, chat, poll and Ask AI per match. Clean professional UI throughout.
 
 One Node service serves the API, the WebSocket hub and the mobile-first web UI,
 so a single live link covers everything.
@@ -18,11 +18,16 @@ npm start              # http://localhost:3000
 npm test               # contract + unit tests (node:test)
 ```
 
-The demo match (`id: demo`, `source: "simulator"`) starts bowling immediately
-— one ball every 2.5 seconds, looping forever across innings/epochs. Sequence
-numbers only ever increase, so reconnect replay always works. It exists so
-predictions/chat/Ask always have a live match to play with; it is labelled
-**DEMO SIMULATOR** in the UI and is never presented as a real fixture.
+Simulator fixtures (`source: "simulator"`) cover every format — two T20s
+(`demo` Chennai Kings vs Mumbai Stars stays the default, plus Bengaluru vs
+Hyderabad), an ODI (India vs Australia, 50 overs) and a Test (England vs
+New Zealand, 4 innings, 90-over innings cap). All start bowling immediately,
+one ball every 2.5 seconds each, looping across innings/epochs; sequence
+numbers only ever increase per match, so reconnect replay always works.
+They exist so predictions/chat/Ask always have a live match to play with;
+they are labelled **SIMULATOR** in the UI and never presented as real
+fixtures. Real fixtures open a full detail view (innings scores, status,
+venue) from the shared CricketData cache.
 
 ## Real live data (CricketData.org / CricAPI)
 
@@ -58,7 +63,8 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 | `GET /api/health` | `{ "status": "ok" }` |
 | `POST /api/auth/signup` `{email,password,name}` | → `{token, user}` |
 | `POST /api/auth/login` `{email,password}` | → `{token, user}`, Bearer auth |
-| `GET /api/matches` | demo simulator match (`source:"simulator"`, with scoreboard) + real matches (`source:"live-api"`) + `liveData` status |
+| `GET /api/matches` | simulator fixtures T20/ODI/Test (`source:"simulator"`, with scoreboards) + real matches (`source:"live-api"`) + `liveData` status |
+| `GET /api/matches/:id` | full view of any match: simulator with scoreboard, or real fixture from cache |
 | `GET /api/live-matches` | real CricketData fixtures + feed status (`ok`/`no-key`/`error`/`stale-cache`/`quota-exhausted`), `lastUpdated` |
 | `GET /api/matches/:id/balls?since=<seq>` | `{balls:[...]}` after `seq` |
 | `WS /ws?matchId=<id>&since=<seq>` | replays missed balls in order, then live `{type:"ball", seq, ...}` |

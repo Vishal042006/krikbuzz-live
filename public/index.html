@@ -13,7 +13,6 @@
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('krikbuzz-theme')||'light'}catch(e){}</script>
 </head>
 <body>
-<div class="aurora" aria-hidden="true"><i></i><i></i><i></i><span class="stars"></span><span class="flood"></span></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <p id="sr-announcer" class="sr" role="status" aria-live="polite"></p>
 <div id="mini-bar" aria-hidden="true"><span class="mini-live">● LIVE</span><span id="mini-score">—</span><span id="mini-meta"></span></div>
@@ -23,22 +22,46 @@
     <div><h1>Krikbuzz <em>Live</em></h1><p class="tagline">Live cricket, ball by ball.</p></div>
   </div>
   <div class="top-actions">
-    <button id="theme-btn" class="ghost icon-btn" type="button" aria-label="Toggle dark theme">◐</button>
-    <button id="share-btn" class="ghost" type="button">Share scorecard</button>
-    <button id="notify-btn" class="ghost" type="button" aria-pressed="false">Wicket alerts</button>
     <p id="conn" role="status"><span id="conn-dot" aria-hidden="true"></span><span id="conn-text">Connecting…</span></p>
+    <button id="theme-btn" class="ghost icon-btn" type="button" aria-label="Toggle dark theme">◐</button>
   </div>
 </header>
 
 <main id="swipe-zone">
+  <section class="browser glass" aria-labelledby="browser-h">
+    <div class="browser-head">
+      <div><h2 id="browser-h">Matches</h2><p class="muted small" id="matches-status" role="status">Loading fixtures…</p></div>
+      <label class="search"><span class="sr">Search matches</span>
+        <input id="match-search" type="search" placeholder="Search team, series, venue…"></label>
+    </div>
+    <div class="chips" role="group" aria-label="Filter matches">
+      <button class="chip-filter on" data-filter="all">All</button>
+      <button class="chip-filter" data-filter="live">Live</button>
+      <button class="chip-filter" data-filter="T20">T20</button>
+      <button class="chip-filter" data-filter="ODI">ODI</button>
+      <button class="chip-filter" data-filter="TEST">Test</button>
+      <button class="chip-filter" data-filter="live-api">Real</button>
+      <button class="chip-filter" data-filter="simulator">Simulator</button>
+      <button class="chip-filter" data-filter="completed">Results</button>
+    </div>
+    <ul id="match-browser" class="match-grid" aria-label="All matches"></ul>
+    <p id="real-updated" class="muted small"></p>
+  </section>
+
+  <section id="real-detail" class="card glass" hidden aria-labelledby="real-detail-h">
+    <button id="real-back" class="ghost" type="button">← All matches</button>
+    <div id="real-detail-body"></div>
+  </section>
+
+  <div id="match-view">
   <section class="hero glass" aria-labelledby="score-h">
     <div class="hero-glow" aria-hidden="true"></div>
     <div class="hero-head">
       <div>
-        <p class="eyebrow">T20 · Chepauk, Chennai · <span class="badge badge-demo">DEMO SIMULATOR</span></p>
+        <p class="eyebrow" id="hero-eyebrow">T20 · Chepauk, Chennai · <span class="badge badge-demo">DEMO SIMULATOR</span></p>
         <h2 id="score-h">Chennai Kings <span class="vs">vs</span> Mumbai Stars</h2>
       </div>
-      <span class="live-pill"><span class="pulse" aria-hidden="true"></span>LIVE</span>
+      <span class="live-pill" id="hero-live"><span class="pulse" aria-hidden="true"></span>LIVE</span>
     </div>
     <div class="hero-grid">
       <div>
@@ -74,7 +97,11 @@
       </figure>
     </div>
     <div class="stat-grid" id="stat-grid"></div>
-    <p id="score-updated" class="muted small freshness"></p>
+    <div class="hero-foot"><p id="score-updated" class="muted small freshness"></p>
+    <div class="row hero-actions">
+      <button id="share-btn" class="ghost small-btn" type="button">Share scorecard</button>
+      <button id="notify-btn" class="ghost small-btn" type="button" aria-pressed="false">Wicket alerts</button>
+    </div></div>
   </section>
 
   <nav class="tabs glass" role="tablist" aria-label="Match sections">
@@ -83,7 +110,6 @@
     <button role="tab" id="tab-predictions" aria-controls="panel-predictions" aria-selected="false" tabindex="-1">Predictions</button>
     <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" tabindex="-1">Chat</button>
     <button role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="false" tabindex="-1">Ask AI</button>
-    <button role="tab" id="tab-real" aria-controls="panel-real" aria-selected="false" tabindex="-1">Real Matches</button>
   </nav>
 
   <section id="panel-live" role="tabpanel" aria-labelledby="tab-live" class="panel">
@@ -117,8 +143,8 @@
         <p id="pressure-basis" class="muted small"></p></div>
         <div class="poll">
           <h3>Fan poll — who wins?</h3>
-          <div class="row"><button class="ghost poll-btn" data-choice="teamA">Chennai Kings</button>
-          <button class="ghost poll-btn" data-choice="teamB">Mumbai Stars</button></div>
+          <div class="row"><button class="ghost poll-btn" id="poll-a" data-choice="teamA">Chennai Kings</button>
+          <button class="ghost poll-btn" id="poll-b" data-choice="teamB">Mumbai Stars</button></div>
           <div class="poll-bar" role="img" aria-label="Fan poll results"><div id="poll-fill"></div></div>
           <p id="poll-result" class="muted small">Vote to see fan sentiment.</p>
         </div>
@@ -229,24 +255,9 @@
     </div>
   </section>
 
-  <section id="panel-real" role="tabpanel" aria-labelledby="tab-real" class="panel" hidden>
-    <div class="card glass">
-      <div class="card-head"><h2>Real matches</h2><span class="badge badge-live">LIVE API</span></div>
-      <p id="real-status" class="muted" role="status">Checking real-match feed…</p>
-      <div class="row real-tools">
-        <label class="sr" for="real-search">Search real matches</label>
-        <input id="real-search" type="search" placeholder="Search team, series, venue…">
-        <button class="ghost filter-btn on" data-filter="all">All</button>
-        <button class="ghost filter-btn" data-filter="live">Live</button>
-        <button class="ghost filter-btn" data-filter="completed">Results</button>
-      </div>
-      <div id="real-skeleton" aria-hidden="true"><div class="skeleton sk-card"></div><div class="skeleton sk-card"></div></div>
-      <ul id="real-matches" class="match-list"></ul>
-      <p id="real-updated" class="muted small"></p>
-    </div>
-  </section>
+  </div>
 </main>
-<footer><p>Krikbuzz Live · Real fixtures via CricketData.org · Demo match simulator</p><p>Shortcuts: 1–6 tabs · S share · T theme</p></footer>
+<footer><p>Krikbuzz Live · Real fixtures via CricketData.org · Demo match simulator</p><p>Shortcuts: 1–5 tabs · S share · T theme</p></footer>
 
 <nav id="bottom-nav" aria-label="Sections">
   <button data-tab="tab-live" class="on"><span>●</span>Live</button>
@@ -254,7 +265,7 @@
   <button data-tab="tab-predictions"><span>◎</span>Predict</button>
   <button data-tab="tab-chat"><span>✦</span>Chat</button>
   <button data-tab="tab-ask"><span>?</span>Ask AI</button>
-  <button data-tab="tab-real"><span>🌍</span>Real</button>
+  <button data-action="matches"><span>☰</span>Matches</button>
 </nav>
 <script src="/app.js"></script>
 </body>
