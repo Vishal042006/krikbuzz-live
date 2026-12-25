@@ -209,13 +209,15 @@ function createApp(options = {}) {
   // ---- contract endpoints ----
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
+  const VIEW_ROLES = ['viewer', 'commentator', 'analyst'];
+  const cleanViewRole = (v) => (VIEW_ROLES.includes(v) ? v : 'viewer');
   app.post('/api/auth/signup', (req, res) => {
-    const { email, password, name } = req.body || {};
+    const { email, password, name, viewRole } = req.body || {};
     if (!email || !password || !name) return res.status(400).json({ error: 'email, password and name required' });
     const normalized = String(email).toLowerCase();
     if (store.data.users.some((u) => u.email === normalized)) return res.status(409).json({ error: 'email already registered' });
     const user = { id: crypto.randomUUID(), email: normalized, name: String(name),
-      role: adminEmails.includes(normalized) ? 'admin' : 'fan',
+      role: adminEmails.includes(normalized) ? 'admin' : 'fan', viewRole: cleanViewRole(viewRole),
       passwordHash: auth.hashPassword(String(password)) };
     store.data.users.push(user); store.save();
     res.status(201).json({ token: auth.signToken(user), user: auth.publicUser(user) });
@@ -227,7 +229,19 @@ function createApp(options = {}) {
     if (!user || !auth.verifyPassword(String(password || ''), user.passwordHash)) {
       return res.status(401).json({ error: 'invalid credentials' });
     }
+    // v19: the view picked at login (Viewer/Commentator/Analyst) is
+    // remembered on the account, so the site opens in that mode.
+    if (req.body && VIEW_ROLES.includes(req.body.viewRole)) {
+      user.viewRole = req.body.viewRole; store.save();
+    }
     res.json({ token: auth.signToken(user), user: auth.publicUser(user) });
+  });
+
+  app.post('/api/auth/view-role', requireAuth, (req, res) => {
+    const user = store.data.users.find((u) => u.id === req.user.sub);
+    if (!user) return res.status(404).json({ error: 'user not found' });
+    user.viewRole = cleanViewRole(req.body && req.body.viewRole); store.save();
+    res.json({ user: auth.publicUser(user) });
   });
 
   app.get('/api/live-matches', async (req, res) => {

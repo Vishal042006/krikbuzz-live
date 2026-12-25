@@ -19,7 +19,7 @@ function verifyPassword(password, stored) {
 function signToken(user) {
   const header = b64(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const payload = b64(JSON.stringify({
-    sub: user.id, email: user.email, name: user.name, role: user.role,
+    sub: user.id, email: user.email, name: user.name, role: user.role, viewRole: user.viewRole || 'viewer',
     exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600,
   }));
   const sig = crypto.createHmac('sha256', SECRET()).update(`${header}.${payload}`).digest('base64url');
@@ -37,5 +37,5 @@ function verifyToken(token) {
     return claims;
   } catch { return null; }
 }
-const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role });
+const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, viewRole: u.viewRole || 'viewer' });
 module.exports = { hashPassword, verifyPassword, signToken, verifyToken, publicUser };

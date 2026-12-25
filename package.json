@@ -15,5 +15,5 @@
     "test": "node --test test/*.test.js"
   },
   "type": "commonjs",
-  "version": "18.0.0"
+  "version": "19.0.0"
 }

@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v18 client: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v19 client: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -51,15 +51,52 @@ async function api(path, opts = {}) {
   return data;
 }
 function setConn(text, cls) { $('conn-text').textContent = text; $('conn').className = cls || ''; }
+/* ---------- v19 view roles: login choice decides the mode ----------
+   Guest / Viewer = common viewer details only. Commentator and
+   Analyst tabs stay hidden until that role logs in, or the fan taps
+   More. Nothing mode-like sits in the bottom nav. */
+const VIEW_TAB = { viewer: 'tab-live', commentator: 'tab-commentary', analyst: 'tab-analyst' };
+const VIEW_LABEL = { viewer: 'Viewer', commentator: 'Commentator', analyst: 'Analyst' };
+let moreOpen = false;
+const viewRole = () => (user && VIEW_TAB[user.viewRole] ? user.viewRole : 'viewer');
+function visibleTabs() { return tabs.filter((t) => !t.hidden); }
+function applyViewRole(openPanel) {
+  const role = viewRole();
+  $('view-current').textContent = VIEW_LABEL[role];
+  // The role's own tab is always visible; the other deep tabs need More.
+  for (const [r, tabId] of Object.entries(VIEW_TAB)) {
+    if (r !== 'viewer') $(tabId).hidden = !(moreOpen || role === r);
+  }
+  $('tab-ask').hidden = !moreOpen;
+  document.querySelectorAll('[data-view-role]').forEach((b) =>
+    b.classList.toggle('on', b.dataset.viewRole === role));
+  const radio = document.querySelector(`input[name="view-role"][value="${role}"]`);
+  if (radio) radio.checked = true;
+  if (openPanel) selectTab($(VIEW_TAB[role]));
+}
+function setMore(open) {
+  moreOpen = open;
+  $('more-sheet').hidden = !open;
+  for (const id of ['more-btn']) $(id)?.setAttribute('aria-expanded', String(open));
+  document.querySelector('#bottom-nav [data-action="more"]')
+    ?.setAttribute('aria-expanded', String(open));
+  applyViewRole(false);
+  if (open) $('more-sheet').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
+}
 function renderAuth() {
-  $('auth-form').hidden = !!user;
+  $('auth-form').hidden = !!user || !$('auth-form').dataset.open;
   $('auth-user').hidden = !user;
-  if (user) $('auth-user').textContent = `Logged in as ${user.name} (${user.role}) — predictions and chat unlocked.`;
+  $('auth-toggle').hidden = !!user;
+  if (user) $('auth-user-text').textContent =
+    `Logged in as ${user.name} · ${VIEW_LABEL[viewRole()]} view — predictions and chat unlocked. Switch view anytime:`;
+  applyViewRole(false);
 }
 
 /* ---------- tabs (keyboard accessible) ---------- */
 const tabs = [...document.querySelectorAll('[role=tab]')];
 function selectTab(tab, focus) {
+  if (!tab) return;
+  if (tab.hidden) tab.hidden = false; // explicit open (More, role, field teaser)
   tabs.forEach((t) => {
     const on = t === tab;
     t.setAttribute('aria-selected', String(on));
@@ -73,10 +110,10 @@ function selectTab(tab, focus) {
 tabs.forEach((tab, i) => {
   tab.addEventListener('click', () => selectTab(tab));
   tab.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') selectTab(tabs[(i + 1) % tabs.length], true);
-    if (e.key === 'ArrowLeft') selectTab(tabs[(i - 1 + tabs.length) % tabs.length], true);
+    if (e.key === 'ArrowRight') { const v = visibleTabs(); selectTab(v[(v.indexOf(tab) + 1) % v.length], true); }
+    if (e.key === 'ArrowLeft') { const v = visibleTabs(); selectTab(v[(v.indexOf(tab) - 1 + v.length) % v.length], true); }
     if (e.key === 'Home') { e.preventDefault(); selectTab(tabs[0], true); }
-    if (e.key === 'End') { e.preventDefault(); selectTab(tabs[tabs.length - 1], true); }
+    if (e.key === 'End') { e.preventDefault(); const v = visibleTabs(); selectTab(v[v.length - 1], true); }
   });
 });
 
@@ -464,22 +501,37 @@ function renderViz() {
 }
 function renderWagon() {
   const svg = $('wagon'); if (!svg) return;
-  const cx = 130, cy = 130, R = 118;
-  let g = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="rgba(10,90,64,.35)" stroke="rgba(232,193,90,.5)"/>
-    <circle cx="${cx}" cy="${cy}" r="${R * .62}" fill="none" stroke="rgba(255,248,225,.22)" stroke-dasharray="4 5"/>
-    <rect x="${cx - 7}" y="${cy - 26}" width="14" height="52" rx="3" fill="#c9ad6d"/>
-    ${['LONG ON','COVER','POINT','FINE LEG','MID WKT','THIRD MAN'].map((t, i) => {
-      const a = (i * 60 - 90) * Math.PI / 180;
-      return `<text x="${cx + Math.cos(a) * (R - 16)}" y="${cy + Math.sin(a) * (R - 16)}" text-anchor="middle" fill="rgba(255,248,225,.55)" font-size="8" font-weight="700">${t}</text>`;
-    }).join('')}`;
+  // v19: wagon wheel IS the ground map — same 400x400 field geometry
+  // as the commentator diagram, scaled by 0.65. Striker at (130,155),
+  // off side right, leg side left, third man/fine leg behind square.
+  const S = 0.65, X = (x) => (x * S).toFixed(1), Y = (y) => (y * S).toFixed(1);
+  const labels = [
+    ['LONG OFF', 258, 26], ['LONG ON', 142, 26], ['COW CORNER', 66, 62],
+    ['DEEP COVER', 366, 122, 'end'], ['DEEP POINT', 378, 192, 'end'],
+    ['THIRD MAN', 309, 352], ['FINE LEG', 91, 352],
+    ['DEEP SQ LEG', 22, 192, 'start'], ['DEEP MIDWKT', 34, 122, 'start'],
+  ].map(([t, x, y, a]) => `<text x="${X(x)}" y="${Y(y)}" text-anchor="${a || 'middle'}"
+      fill="rgba(255,248,225,.6)" font-size="7.5" font-weight="700">${t}</text>`).join('');
+  let g = `<circle cx="130" cy="130" r="${186 * S}" fill="rgba(10,90,64,.35)" stroke="rgba(232,193,90,.5)"/>
+    <path d="M${X(108)} ${Y(150)} A${92 * S} ${92 * S} 0 0 1 ${X(292)} ${Y(150)} L${X(292)} ${Y(250)} A${92 * S} ${92 * S} 0 0 1 ${X(108)} ${Y(250)} Z"
+      fill="none" stroke="rgba(255,248,225,.3)" stroke-dasharray="4 5"/>
+    <rect x="${X(186)}" y="${Y(138)}" width="${28 * S}" height="${124 * S}" fill="#c9ad6d"/>
+    <line x1="${X(172)}" y1="${Y(238)}" x2="${X(228)}" y2="${Y(238)}" stroke="#fff" stroke-width="1.6"/>
+    <text x="${X(322)}" y="${Y(372)}" text-anchor="middle" fill="rgba(255,248,225,.45)" font-size="7" font-weight="700">OFF SIDE</text>
+    <text x="${X(78)}" y="${Y(372)}" text-anchor="middle" fill="rgba(255,248,225,.45)" font-size="7" font-weight="700">LEG SIDE</text>
+    ${labels}`;
   for (const b of curInningsBalls()) {
     if (!b.runs && !b.wicket) continue;
-    const a = shotAngle(b);
-    const len = b.wicket ? R * .3 : R * (0.35 + b.runs * 0.105);
-    const x = cx + Math.cos(a) * len, y = cy + Math.sin(a) * len;
+    // Shot endpoint = the exact named zone commentary announced.
+    let x, y;
+    if (b.shot) { x = b.shot.x * S; y = b.shot.y * S; }
+    else {
+      const a = shotAngle(b), len = b.wicket ? 38 : 118 * (0.35 + b.runs * 0.105);
+      x = 130 + Math.cos(a) * len; y = 155 + Math.sin(a) * len;
+    }
     const col = b.wicket ? '#fb4d6d' : b.runs === 6 ? '#d97706' : b.runs === 4 ? '#38bdf8' : '#10d9a3';
-    g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="${b.runs >= 4 ? 2.4 : 1.4}" opacity=".8"/>
-          <circle cx="${x}" cy="${y}" r="${b.runs >= 4 ? 4 : 2.6}" fill="${col}"/>`;
+    g += `<line x1="130" y1="${Y(238)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="${b.runs >= 4 ? 2.4 : 1.4}" opacity=".8"/>
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${b.runs >= 4 ? 4 : 2.6}" fill="${col}"/>`;
   }
   svg.innerHTML = g;
 }
@@ -835,15 +887,17 @@ $('auth-form').addEventListener('submit', async (e) => {
   const mode = e.submitter?.dataset.mode || 'login';
   try {
     const data = await api(`/api/auth/${mode}`, { method: 'POST', body: JSON.stringify({
-      email: $('auth-email').value, password: $('auth-password').value, name: $('auth-name').value }) });
+      email: $('auth-email').value, password: $('auth-password').value, name: $('auth-name').value,
+      viewRole: document.querySelector('input[name="view-role"]:checked')?.value || 'viewer' }) });
     token = data.token; user = data.user;
     localStorage.setItem('krikbuzz-token', token);
     localStorage.setItem('krikbuzz-user', JSON.stringify(user));
-    $('auth-msg').textContent = ''; renderAuth();
+    $('auth-msg').textContent = ''; renderAuth(); applyViewRole(true); setMore(false);
+    document.querySelector('.mode-tabs')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
   } catch (err) { $('auth-msg').textContent = err.message; }
 });
 document.querySelectorAll('.bucket').forEach((btn) => btn.addEventListener('click', async () => {
-  if (!token) { $('pred-msg').textContent = 'Log in first (Viewer tab) to predict.'; return; }
+  if (!token) { $('pred-msg').textContent = 'Log in first (Your view, above) to predict.'; return; }
   try {
     await api(`/api/matches/${currentMatchId}/predictions`, { method: 'POST', body: JSON.stringify({
       innings: Number($('pred-target').dataset.innings), over: Number($('pred-target').dataset.over),
@@ -855,7 +909,7 @@ document.querySelectorAll('.bucket').forEach((btn) => btn.addEventListener('clic
 }));
 $('chat-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!token) { $('chat-msg').textContent = 'Log in first (Viewer tab) to chat.'; return; }
+  if (!token) { $('chat-msg').textContent = 'Log in first (Your view, above) to chat.'; return; }
   try {
     await api(`/api/matches/${currentMatchId}/chat`, { method: 'POST', body: JSON.stringify({ text: $('chat-text').value }) });
     $('chat-text').value = ''; $('chat-msg').textContent = '';
@@ -879,7 +933,7 @@ try {
   const cached = JSON.parse(localStorage.getItem('krikbuzz-scorecard') || 'null');
   if (cached?.lastSeq) { renderScore(cached); $('score-updated').textContent = 'Showing last saved scorecard while connecting…'; }
 } catch {}
-renderAuth();
+renderAuth(); applyViewRole(!!user);
 renderNotifyBtn();
 refreshMatches();
 setInterval(refreshMatches, 30000);
@@ -911,6 +965,7 @@ if (!reducedMotion && 'IntersectionObserver' in window) {
 }
 document.querySelectorAll('#bottom-nav button').forEach((b) =>
   b.addEventListener('click', () => {
+    if (b.dataset.action === 'more') { setMore(!moreOpen); return; }
     if (b.dataset.action === 'matches') {
       document.querySelector('.browser')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
       return;
@@ -919,15 +974,49 @@ document.querySelectorAll('#bottom-nav button').forEach((b) =>
     selectTab($(b.dataset.tab));
     $('match-view')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
   }));
+/* v19 More sheet + view picker wiring */
+$('more-btn')?.addEventListener('click', () => setMore(!moreOpen));
+$('more-close')?.addEventListener('click', () => setMore(false));
+document.querySelectorAll('[data-open-tab]').forEach((b) =>
+  b.addEventListener('click', () => {
+    $('real-detail').hidden = true; $('match-view').hidden = false;
+    selectTab($(b.dataset.openTab)); setMore(false);
+    $(b.dataset.openTab.replace('tab-', 'panel-'))
+      ?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+  }));
+const openAuth = () => {
+  $('auth-form').dataset.open = '1'; renderAuth();
+  $('auth-card').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+  $('auth-email')?.focus({ preventScroll: true });
+};
+$('auth-toggle')?.addEventListener('click', () => {
+  const form = $('auth-form');
+  if (form.hidden) openAuth();
+  else { delete form.dataset.open; renderAuth(); }
+  $('auth-toggle').setAttribute('aria-expanded', String(!form.hidden));
+});
+$('more-login')?.addEventListener('click', () => { setMore(false); openAuth(); });
+document.querySelectorAll('[data-view-role]').forEach((b) =>
+  b.addEventListener('click', async () => {
+    if (!user) return;
+    user = { ...user, viewRole: b.dataset.viewRole };
+    localStorage.setItem('krikbuzz-user', JSON.stringify(user));
+    renderAuth(); applyViewRole(true);
+    try { const d = await api('/api/auth/view-role', { method: 'POST',
+      body: JSON.stringify({ viewRole: b.dataset.viewRole }) });
+      user = d.user; localStorage.setItem('krikbuzz-user', JSON.stringify(user)); renderAuth();
+    } catch { /* local switch already applied; server sync is best-effort */ }
+  }));
 let touchX = null;
 $('swipe-zone').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
 $('swipe-zone').addEventListener('touchend', (e) => {
   if (touchX === null) return;
   const dx = e.changedTouches[0].clientX - touchX; touchX = null;
   if (Math.abs(dx) < 70) return;
-  const i = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
-  const next = dx < 0 ? Math.min(tabs.length - 1, i + 1) : Math.max(0, i - 1);
-  if (next !== i) selectTab(tabs[next]);
+  const vis = visibleTabs();
+  const i = vis.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+  const next = dx < 0 ? Math.min(vis.length - 1, i + 1) : Math.max(0, i - 1);
+  if (next !== i && vis[next]) selectTab(vis[next]);
 }, { passive: true });
 addEventListener('scroll', () => {
   $('mini-bar').classList.toggle('show', scrollY > 340);
@@ -1095,17 +1184,19 @@ function renderModeBriefs() {
   }
 }
 
-/* Keyboard shortcuts: 1-6 tabs, S share, T theme */
+/* Keyboard shortcuts: 1-3 visible tabs, M more, S share, T theme */
 addEventListener('keydown', (e) => {
   if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
   const n = Number(e.key);
-  if (n >= 1 && n <= tabs.length) selectTab(tabs[n-1]);
+  const vis = visibleTabs();
+  if (n >= 1 && n <= vis.length) selectTab(vis[n-1]);
+  if (e.key.toLowerCase() === 'm') setMore(!moreOpen);
   if (e.key.toLowerCase() === 's') $('share-btn')?.click();
   if (e.key.toLowerCase() === 't') $('theme-btn')?.click();
 });
 
 /* ---------- v17 perfect cricket field: technical markings + positions ---------- */
-const FIELD_POSITIONS = {"bowler":{"name":"Bowler","short":"BOWL","x":200,"y":148,"side":"straight","ring":"inner"},"keeper":{"name":"Wicketkeeper","short":"WK","x":200,"y":262,"side":"straight","ring":"close"},"slip":{"name":"First slip","short":"SLIP","x":222,"y":258,"side":"off","ring":"close"},"secondSlip":{"name":"Second slip","short":"SLIP2","x":240,"y":252,"side":"off","ring":"close"},"legSlip":{"name":"Leg slip","short":"LSLP","x":178,"y":258,"side":"leg","ring":"close"},"gully":{"name":"Gully","short":"GUL","x":262,"y":240,"side":"off","ring":"close"},"sillyPoint":{"name":"Silly point","short":"SILP","x":238,"y":222,"side":"off","ring":"close"},"shortLeg":{"name":"Short leg","short":"SHLG","x":162,"y":222,"side":"leg","ring":"close"},"backwardPoint":{"name":"Backward point","short":"BPT","x":292,"y":238,"side":"off","ring":"inner"},"point":{"name":"Point","short":"PT","x":298,"y":205,"side":"off","ring":"inner"},"coverPoint":{"name":"Cover point","short":"CVPT","x":292,"y":178,"side":"off","ring":"inner"},"shortCover":{"name":"Short cover","short":"SHCV","x":256,"y":188,"side":"off","ring":"close"},"cover":{"name":"Cover","short":"COV","x":278,"y":150,"side":"off","ring":"inner"},"extraCover":{"name":"Extra cover","short":"EXCV","x":252,"y":122,"side":"off","ring":"inner"},"midOff":{"name":"Mid off","short":"MOF","x":228,"y":108,"side":"off","ring":"inner"},"midOn":{"name":"Mid on","short":"MON","x":172,"y":108,"side":"leg","ring":"inner"},"shortMidwicket":{"name":"Short midwicket","short":"SHMW","x":144,"y":188,"side":"leg","ring":"close"},"midwicket":{"name":"Midwicket","short":"MW","x":122,"y":150,"side":"leg","ring":"inner"},"squareLeg":{"name":"Square leg","short":"SQLG","x":102,"y":205,"side":"leg","ring":"inner"},"backwardSquareLeg":{"name":"Backward square leg","short":"BSQL","x":108,"y":238,"side":"leg","ring":"inner"},"longOff":{"name":"Long off","short":"LOFF","x":238,"y":42,"side":"off","ring":"deep"},"longOn":{"name":"Long on","short":"LON","x":162,"y":42,"side":"leg","ring":"deep"},"deepExtraCover":{"name":"Deep extra cover","short":"DXCV","x":318,"y":78,"side":"off","ring":"deep"},"deepCover":{"name":"Deep cover","short":"DCOV","x":352,"y":128,"side":"off","ring":"deep"},"deepPoint":{"name":"Deep point","short":"DPT","x":362,"y":200,"side":"off","ring":"deep"},"thirdMan":{"name":"Third man","short":"3M","x":322,"y":322,"side":"off","ring":"deep"},"fineLeg":{"name":"Fine leg","short":"FL","x":78,"y":322,"side":"leg","ring":"deep"},"deepBackwardSquare":{"name":"Deep backward square","short":"DBSQ","x":52,"y":262,"side":"leg","ring":"deep"},"deepSquareLeg":{"name":"Deep square leg","short":"DSQL","x":38,"y":200,"side":"leg","ring":"deep"},"deepMidwicket":{"name":"Deep midwicket","short":"DMW","x":48,"y":128,"side":"leg","ring":"deep"},"cowCorner":{"name":"Cow corner","short":"COW","x":82,"y":78,"side":"leg","ring":"deep"},"straight":{"name":"Straight boundary","short":"STR","x":200,"y":24,"side":"straight","ring":"deep"}};
+const FIELD_POSITIONS = {"bowler":{"name":"Bowler","short":"BOWL","x":200,"y":148,"side":"straight","ring":"inner"},"keeper":{"name":"Wicketkeeper","short":"WK","x":200,"y":262,"side":"straight","ring":"close"},"slip":{"name":"First slip","short":"SLIP","x":222,"y":258,"side":"off","ring":"close"},"secondSlip":{"name":"Second slip","short":"SLIP2","x":240,"y":252,"side":"off","ring":"close"},"legSlip":{"name":"Leg slip","short":"LSLP","x":178,"y":258,"side":"leg","ring":"close"},"gully":{"name":"Gully","short":"GUL","x":262,"y":240,"side":"off","ring":"close"},"sillyPoint":{"name":"Silly point","short":"SILP","x":238,"y":222,"side":"off","ring":"close"},"shortLeg":{"name":"Short leg","short":"SHLG","x":162,"y":222,"side":"leg","ring":"close"},"backwardPoint":{"name":"Backward point","short":"BPT","x":278,"y":240,"side":"off","ring":"inner"},"point":{"name":"Point","short":"PT","x":282,"y":200,"side":"off","ring":"inner"},"coverPoint":{"name":"Cover point","short":"CVPT","x":276,"y":176,"side":"off","ring":"inner"},"shortCover":{"name":"Short cover","short":"SHCV","x":256,"y":188,"side":"off","ring":"close"},"cover":{"name":"Cover","short":"COV","x":278,"y":150,"side":"off","ring":"inner"},"extraCover":{"name":"Extra cover","short":"EXCV","x":252,"y":122,"side":"off","ring":"inner"},"midOff":{"name":"Mid off","short":"MOF","x":228,"y":108,"side":"off","ring":"inner"},"midOn":{"name":"Mid on","short":"MON","x":172,"y":108,"side":"leg","ring":"inner"},"shortMidwicket":{"name":"Short midwicket","short":"SHMW","x":144,"y":188,"side":"leg","ring":"close"},"midwicket":{"name":"Midwicket","short":"MW","x":122,"y":150,"side":"leg","ring":"inner"},"squareLeg":{"name":"Square leg","short":"SQLG","x":118,"y":200,"side":"leg","ring":"inner"},"backwardSquareLeg":{"name":"Backward square leg","short":"BSQL","x":122,"y":240,"side":"leg","ring":"inner"},"longOff":{"name":"Long off","short":"LOFF","x":258,"y":40,"side":"off","ring":"deep"},"longOn":{"name":"Long on","short":"LON","x":142,"y":40,"side":"leg","ring":"deep"},"deepExtraCover":{"name":"Deep extra cover","short":"DXCV","x":320,"y":80,"side":"off","ring":"deep"},"deepCover":{"name":"Deep cover","short":"DCOV","x":358,"y":136,"side":"off","ring":"deep"},"deepPoint":{"name":"Deep point","short":"DPT","x":370,"y":200,"side":"off","ring":"deep"},"thirdMan":{"name":"Third man","short":"3M","x":309,"y":330,"side":"off","ring":"deep"},"fineLeg":{"name":"Fine leg","short":"FL","x":91,"y":330,"side":"leg","ring":"deep"},"deepBackwardSquare":{"name":"Deep backward square","short":"DBSQ","x":50,"y":280,"side":"leg","ring":"deep"},"deepSquareLeg":{"name":"Deep square leg","short":"DSQL","x":30,"y":200,"side":"leg","ring":"deep"},"deepMidwicket":{"name":"Deep midwicket","short":"DMW","x":42,"y":136,"side":"leg","ring":"deep"},"cowCorner":{"name":"Cow corner","short":"COW","x":80,"y":80,"side":"leg","ring":"deep"},"straight":{"name":"Straight boundary","short":"STR","x":200,"y":30,"side":"straight","ring":"deep"}};
 let fieldData = null, fieldShowLabels = true, fieldShowShot = true, fieldShowAll = false, fieldHighlight = null;
 function fieldLabel(x, y, text, anchor) {
   return `<text class="field-label" x="${x}" y="${y}" text-anchor="${anchor || 'middle'}">${esc(text)}</text>`;
@@ -1144,11 +1235,16 @@ function renderField(data) {
   let rings = '';
   for (let r = 186; r > 30; r -= 26) rings += `<circle cx="200" cy="200" r="${r}" fill="${(186 - r) / 26 % 2 ? '#2f9e63' : '#35ad6d'}"/>`;
   const labels = [];
+  const phone = innerWidth < 560;
   const labelFor = (p) => {
-    const anchor = p.x < 150 ? 'end' : p.x > 250 ? 'start' : 'middle';
-    const dx = p.x < 150 ? -11 : p.x > 250 ? 11 : 0;
-    const dy = p.y < 70 ? 20 : p.y > 330 ? -14 : 4;
-    labels.push(fieldLabel(p.x + dx, p.y + dy, p.name, anchor));
+    // Edge-safe: deep fielders near the rope label inward, never clipped.
+    // Phones get the short broadcast code (LON, DCOV, 3M) — full name
+    // is in the side list and on tap.
+    const anchor = p.x > 318 ? 'end' : p.x < 82 ? 'start'
+      : p.x < 150 ? 'end' : p.x > 250 ? 'start' : 'middle';
+    const dx = anchor === 'end' ? -11 : anchor === 'start' ? 11 : 0;
+    const dy = p.y < 70 ? 22 : p.y > 330 ? -14 : 4;
+    labels.push(fieldLabel(p.x + dx, p.y + dy, phone ? p.short : p.name, anchor));
   };
   if (fieldShowLabels) {
     if (fieldShowAll) Object.values(FIELD_POSITIONS).forEach(labelFor);
@@ -1157,7 +1253,7 @@ function renderField(data) {
   const shotSvg = fieldShowShot && shot ? `
     <path class="shot-trail" d="M200 238 Q ${(200 + shot.x) / 2} ${(238 + shot.y) / 2 - 18} ${shot.x} ${shot.y}"/>
     <circle class="shot-ball" cx="${shot.x}" cy="${shot.y}" r="6"/>
-    ${fieldShowLabels ? fieldLabel(shot.x, shot.y - 14, shot.name) : ''}` : '';
+    ${fieldShowLabels ? fieldLabel(Math.min(360, Math.max(40, shot.x)), shot.y < 60 ? shot.y + 24 : shot.y - 14, innerWidth < 560 ? shot.short : shot.name) : ''}` : '';
   svg.innerHTML = `
     <defs><clipPath id="field-clip"><circle cx="200" cy="200" r="186"/></clipPath></defs>
     <g clip-path="url(#field-clip)">${rings}
@@ -1166,8 +1262,8 @@ function renderField(data) {
     <rect x="166" y="2" width="68" height="12" class="sightscreen"/>
     <rect x="166" y="386" width="68" height="12" class="sightscreen"/>
     <circle cx="200" cy="200" r="186" class="boundary-rope"/>
-    <path class="circle-30" d="M108 162 A92 92 0 0 1 292 162 L292 238 A92 92 0 0 1 108 238 Z"/>
-    ${fieldShowLabels ? fieldLabel(200, 92, '30-yard circle') + fieldLabel(200, 22, 'Boundary') : ''}
+    <path class="circle-30" d="M108 150 A92 92 0 0 1 292 150 L292 250 A92 92 0 0 1 108 250 Z"/>
+    ${fieldShowLabels ? fieldLabel(200, 88, '30-yard circle') : ''}
     <g class="pitch-markings">
       <rect x="186" y="138" width="28" height="124" class="pitch-strip"/>
       <rect x="190" y="176" width="20" height="48" class="protected-area"/>
@@ -1186,7 +1282,7 @@ function renderField(data) {
     ${shotSvg}
     ${f.fielders.map(pixelFielder).join('')}
     ${labels.join('')}
-    ${fieldShowLabels ? fieldLabel(330, 200, 'OFF SIDE') + fieldLabel(70, 200, 'LEG SIDE') : ''}`;
+    ${fieldShowLabels ? fieldLabel(322, 372, 'OFF SIDE') + fieldLabel(78, 372, 'LEG SIDE') : ''}`;
   svg.querySelectorAll('[data-fielder]').forEach((el) => {
     const pick = () => { fieldHighlight = el.dataset.fielder; renderField(); };
     el.addEventListener('click', pick);

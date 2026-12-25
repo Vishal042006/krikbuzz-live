@@ -105,6 +105,7 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 - ✅ Real scorecard first: real matches open with on-demand CricketData scorecard tables; simulator demoted to a clearly-labelled optional companion
 - ✅ Perfect cricket field (v17): properly marked ground (boundary rope, 30-yard circle, 22-yard pitch, bowling/popping/return creases, sightscreens), every technical position named (long on, long off, deep extra cover, cow corner, third man, fine leg…), phase-correct field settings respecting powerplay/death restrictions, commentator field view with inside-circle/boundary lists, last-shot trail to its named zone, tap-a-fielder identification
 - ✅ Realtime UX (v18): API responses `no-store` + shell revalidates (new deploys picked up at once, icons cached a day), service worker stale-while-revalidate (instant offline shell, quietly refreshed; only OK responses cached so a bad response never replaces the last good scorecard), keyboard-complete mode tabs (Home/End), `/` jumps to match search, freshness ticker pauses in hidden tabs, forced-colors support, 44px touch targets, `content-visibility` rendering for cheap phones
+- ✅ Phone-first + login-role modes (v19): guests see common Viewer details only; the view picked at login/sign-up (Viewer / Commentator / Analyst) is saved on the account and the site opens in that mode, switchable anytime; Commentator/Analyst/Ask stay behind a **More** button (bottom sheet on phones) instead of the bottom nav (Live · Predict · Chat · More · Matches); 16px inputs (no iOS zoom), 48px touch targets, snap ticker, scrollable filter rows. Ground mapping corrected to one shared geometry: true 30-yard stadium shape (semicircles on each middle stump + parallel lines), deep fielders on one boundary ring at broadcast angles, every inner position geometrically inside the circle (unit-tested), and the wagon wheel plots shots at the exact named zone commentary announced
 - ✅ Analytics: win probability, required run rate, partnership, last-10, top scorer/bowler — all computed from stored balls
 
 ## Environment
@@ -149,6 +150,11 @@ cold-start risk knowingly. Do not rely on keep-alive ping hacks.
   alongside Groq with number-grounding checks, source badges
   (LIVE API vs DEMO SIMULATOR), and adapter/fallback tests (20/20 passing).
 
+- 24–25 Dec 2026 (v15–v19): AI-assisted gamified predictions (XP/streaks/
+  badges), pixel game theme with Viewer/Commentator/Analyst modes, perfect
+  marked cricket field, realtime freshness headers/SW, phone-first layout
+  with login-role modes and corrected ground mapping. Tests 70/70 at v19.
+  Author reviewed every module for the walkthrough.
 - 24 Dec 2026 (v9–v14): AI-assisted realtime UX (chase equation, freshness
   ticker, screen-reader announcer), clean professional redesign, full match
   navigation across T20/ODI/Test, essentials-first Live with Analyst +

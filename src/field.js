@@ -10,7 +10,35 @@
  * Positions are named exactly as on a broadcast field graphic:
  * long on, long off, deep extra cover, cow corner, third man, fine leg…
  * Pure + dependency-free so it is unit-testable and explainable.
+ *
+ * v19 ground mapping (one geometry, everywhere — field diagram AND
+ * wagon wheel use these exact coordinates, scaled):
+ *  - boundary rope: circle centre (200,200), r=186
+ *  - deep fielders: on one ring, r≈170 from the centre, at true
+ *    broadcast angles (long off/on straight-ish, deep point/square
+ *    leg square, third man/fine leg behind square)
+ *  - 30-yard circle: the real stadium shape — two semicircles
+ *    r=92 centred on the middle stump at each end (200,150) and
+ *    (200,250), joined by parallel lines x=108 and x=292.
+ *    Every 'inner'/'close' position is geometrically inside it and
+ *    every 'deep' position outside it (unit-tested), so the drawn
+ *    circle and the restriction counts can never disagree.
+ *  - pitch strip x186–214, y138–262; bowling creases y150/y250
+ *    through the stumps, popping creases 12px in front (y162/y238),
+ *    return creases x182/x218.
  */
+const GROUND = {
+  cx: 200, cy: 200, boundaryR: 186, deepRingR: 170,
+  striker: { x: 200, y: 238 },
+  circle30: { radius: 92, centres: [{ x: 200, y: 150 }, { x: 200, y: 250 }], left: 108, right: 292 },
+  pitch: { x: 186, y: 138, w: 28, h: 124, bowlingCreases: [150, 250], poppingCreases: [162, 238] },
+};
+/** True geometric test for the drawn 30-yard stadium shape. */
+function isInsideCircle(p) {
+  const c = GROUND.circle30;
+  if (p.y >= c.centres[0].y && p.y <= c.centres[1].y && p.x >= c.left && p.x <= c.right) return true;
+  return c.centres.some((ctr) => Math.hypot(p.x - ctr.x, p.y - ctr.y) <= c.radius);
+}
 
 /** Every named position on a cricket field. x/y in the 400×400 diagram.
  *  ring: 'close' (catching), 'inner' (inside 30-yard circle),
@@ -24,9 +52,9 @@ const POSITIONS = {
   gully:             { name: 'Gully',             short: 'GUL',  x: 262, y: 240, side: 'off', ring: 'close' },
   sillyPoint:        { name: 'Silly point',       short: 'SILP', x: 238, y: 222, side: 'off', ring: 'close' },
   shortLeg:          { name: 'Short leg',         short: 'SHLG', x: 162, y: 222, side: 'leg', ring: 'close' },
-  backwardPoint:     { name: 'Backward point',    short: 'BPT',  x: 292, y: 238, side: 'off', ring: 'inner' },
-  point:             { name: 'Point',             short: 'PT',   x: 298, y: 205, side: 'off', ring: 'inner' },
-  coverPoint:        { name: 'Cover point',       short: 'CVPT', x: 292, y: 178, side: 'off', ring: 'inner' },
+  backwardPoint:     { name: 'Backward point',    short: 'BPT',  x: 278, y: 240, side: 'off', ring: 'inner' },
+  point:             { name: 'Point',             short: 'PT',   x: 282, y: 200, side: 'off', ring: 'inner' },
+  coverPoint:        { name: 'Cover point',       short: 'CVPT', x: 276, y: 176, side: 'off', ring: 'inner' },
   shortCover:        { name: 'Short cover',       short: 'SHCV', x: 256, y: 188, side: 'off', ring: 'close' },
   cover:             { name: 'Cover',             short: 'COV',  x: 278, y: 150, side: 'off', ring: 'inner' },
   extraCover:        { name: 'Extra cover',       short: 'EXCV', x: 252, y: 122, side: 'off', ring: 'inner' },
@@ -34,20 +62,20 @@ const POSITIONS = {
   midOn:             { name: 'Mid on',            short: 'MON',  x: 172, y: 108, side: 'leg', ring: 'inner' },
   shortMidwicket:    { name: 'Short midwicket',   short: 'SHMW', x: 144, y: 188, side: 'leg', ring: 'close' },
   midwicket:         { name: 'Midwicket',         short: 'MW',   x: 122, y: 150, side: 'leg', ring: 'inner' },
-  squareLeg:         { name: 'Square leg',        short: 'SQLG', x: 102, y: 205, side: 'leg', ring: 'inner' },
-  backwardSquareLeg: { name: 'Backward square leg', short: 'BSQL', x: 108, y: 238, side: 'leg', ring: 'inner' },
-  longOff:           { name: 'Long off',          short: 'LOFF', x: 238, y: 42,  side: 'off', ring: 'deep' },
-  longOn:            { name: 'Long on',           short: 'LON',  x: 162, y: 42,  side: 'leg', ring: 'deep' },
-  deepExtraCover:    { name: 'Deep extra cover',  short: 'DXCV', x: 318, y: 78,  side: 'off', ring: 'deep' },
-  deepCover:         { name: 'Deep cover',        short: 'DCOV', x: 352, y: 128, side: 'off', ring: 'deep' },
-  deepPoint:         { name: 'Deep point',        short: 'DPT',  x: 362, y: 200, side: 'off', ring: 'deep' },
-  thirdMan:          { name: 'Third man',         short: '3M',   x: 322, y: 322, side: 'off', ring: 'deep' },
-  fineLeg:           { name: 'Fine leg',          short: 'FL',   x: 78,  y: 322, side: 'leg', ring: 'deep' },
-  deepBackwardSquare:{ name: 'Deep backward square', short: 'DBSQ', x: 52, y: 262, side: 'leg', ring: 'deep' },
-  deepSquareLeg:     { name: 'Deep square leg',   short: 'DSQL', x: 38,  y: 200, side: 'leg', ring: 'deep' },
-  deepMidwicket:     { name: 'Deep midwicket',    short: 'DMW',  x: 48,  y: 128, side: 'leg', ring: 'deep' },
-  cowCorner:         { name: 'Cow corner',        short: 'COW',  x: 82,  y: 78,  side: 'leg', ring: 'deep' },
-  straight:          { name: 'Straight boundary', short: 'STR',  x: 200, y: 24,  side: 'straight', ring: 'deep' },
+  squareLeg:         { name: 'Square leg',        short: 'SQLG', x: 118, y: 200, side: 'leg', ring: 'inner' },
+  backwardSquareLeg: { name: 'Backward square leg', short: 'BSQL', x: 122, y: 240, side: 'leg', ring: 'inner' },
+  longOff:           { name: 'Long off',          short: 'LOFF', x: 258, y: 40,  side: 'off', ring: 'deep' },
+  longOn:            { name: 'Long on',           short: 'LON',  x: 142, y: 40,  side: 'leg', ring: 'deep' },
+  deepExtraCover:    { name: 'Deep extra cover',  short: 'DXCV', x: 320, y: 80,  side: 'off', ring: 'deep' },
+  deepCover:         { name: 'Deep cover',        short: 'DCOV', x: 358, y: 136, side: 'off', ring: 'deep' },
+  deepPoint:         { name: 'Deep point',        short: 'DPT',  x: 370, y: 200, side: 'off', ring: 'deep' },
+  thirdMan:          { name: 'Third man',         short: '3M',   x: 309, y: 330, side: 'off', ring: 'deep' },
+  fineLeg:           { name: 'Fine leg',          short: 'FL',   x: 91,  y: 330, side: 'leg', ring: 'deep' },
+  deepBackwardSquare:{ name: 'Deep backward square', short: 'DBSQ', x: 50, y: 280, side: 'leg', ring: 'deep' },
+  deepSquareLeg:     { name: 'Deep square leg',   short: 'DSQL', x: 30,  y: 200, side: 'leg', ring: 'deep' },
+  deepMidwicket:     { name: 'Deep midwicket',    short: 'DMW',  x: 42,  y: 136, side: 'leg', ring: 'deep' },
+  cowCorner:         { name: 'Cow corner',        short: 'COW',  x: 80,  y: 80,  side: 'leg', ring: 'deep' },
+  straight:          { name: 'Straight boundary', short: 'STR',  x: 200, y: 30,  side: 'straight', ring: 'deep' },
 };
 
 /** Phase field-settings. Each is bowler + keeper + 9 fielders = 11,
@@ -121,7 +149,7 @@ function fieldSetting({ format = 'T20', over = 0, wickets = 0 } = {}) {
     key, label: s.label, phase: s.phase, restriction: s.restriction, note: s.note,
     format: String(format).toUpperCase(), over,
     fielders,
-    insideCircle: fielders.filter((f) => f.ring !== 'deep').map((f) => f.name),
+    insideCircle: fielders.filter((f) => isInsideCircle(f)).map((f) => f.name),
     onBoundary: fielders.filter((f) => f.ring === 'deep').map((f) => f.name),
   };
 }
@@ -161,4 +189,4 @@ function nearestFielder(zone, setting) {
   return best;
 }
 
-module.exports = { POSITIONS, SETTINGS, settingKey, fieldSetting, shotZone, nearestFielder };
+module.exports = { POSITIONS, SETTINGS, GROUND, isInsideCircle, settingKey, fieldSetting, shotZone, nearestFielder };
