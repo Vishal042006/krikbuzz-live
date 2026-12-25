@@ -18,7 +18,20 @@ function createApp(options = {}) {
   const store = new Store(options.dataFile !== undefined ? options.dataFile
     : (process.env.DATA_FILE || path.join(__dirname, '..', 'data', 'db.json')));
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
+  // v18 realtime/performance headers: live API data is never cached by
+  // intermediaries, the shell revalidates so a new deploy is picked up at
+  // once, and icons/manifest can sit in cache. Contract bodies unchanged.
+  app.use((req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.set('Permissions-Policy', 'camera=(), geolocation=(), payment=()');
+    if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+    else if (/\.(?:svg|json)$/.test(req.path)) res.set('Cache-Control', 'public, max-age=86400');
+    else res.set('Cache-Control', 'no-cache');
+    next();
+  });
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
   const liveData = options.liveData || createLiveData({

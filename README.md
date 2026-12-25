@@ -98,12 +98,13 @@ Admins (also any email in `ADMIN_EMAILS`) can call
 - ✅ M7 Mobile-first UI, loading/empty/error states, labels, aria-live, focus styles
 - ✅ G1 Redis pub/sub scale-out: optional `REDIS_URL` adapter (`src/redisBus.js`, minimal RESP client, no new dependency); in-memory bus when unset; tested against a fake RESP server, not yet against a hosted Redis
 - ✅ G2 AI innings summary: 3 grounded highlights at innings end (WS push) + on demand (`/summary`)
-- ✅ Bonus PWA: installable manifest + service worker (shell cache-first, API network-first with last-scorecard offline fallback)
+- ✅ Bonus PWA: installable manifest + service worker (shell stale-while-revalidate, API network-first with last-scorecard offline fallback)
 - ✅ Bonus wicket alerts: Web Notifications opt-in (client-side; server Web Push/VAPID is the documented next step)
 - ✅ Bonus voice Ask: Web Speech recognition + spoken answer, graceful fallback where unsupported
 - ✅ Premium UI: clean professional design (warm paper/navy/green, no purple/AI look), MATCHES ticker + Live Now/Today/Upcoming/Results browser, pixel game theme (small pixel characters, animated pixel stage, stepped clean UI), Viewer / Commentator / Analyst modes with briefs, animated match cards, skeleton/empty/error states, no CDN
 - ✅ Real scorecard first: real matches open with on-demand CricketData scorecard tables; simulator demoted to a clearly-labelled optional companion
 - ✅ Perfect cricket field (v17): properly marked ground (boundary rope, 30-yard circle, 22-yard pitch, bowling/popping/return creases, sightscreens), every technical position named (long on, long off, deep extra cover, cow corner, third man, fine leg…), phase-correct field settings respecting powerplay/death restrictions, commentator field view with inside-circle/boundary lists, last-shot trail to its named zone, tap-a-fielder identification
+- ✅ Realtime UX (v18): API responses `no-store` + shell revalidates (new deploys picked up at once, icons cached a day), service worker stale-while-revalidate (instant offline shell, quietly refreshed; only OK responses cached so a bad response never replaces the last good scorecard), keyboard-complete mode tabs (Home/End), `/` jumps to match search, freshness ticker pauses in hidden tabs, forced-colors support, 44px touch targets, `content-visibility` rendering for cheap phones
 - ✅ Analytics: win probability, required run rate, partnership, last-10, top scorer/bowler — all computed from stored balls
 
 ## Environment

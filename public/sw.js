@@ -1,13 +1,14 @@
 'use strict';
 /**
  * Krikbuzz Live service worker (Bonus PWA).
- * - App shell: cache-first so the scorecard UI opens offline.
+ * - App shell: stale-while-revalidate — opens instantly offline, then
+ *   quietly refreshes so a new deploy never traps fans on an old build.
  * - API reads (matches / balls / leaderboard / insights / summary):
  *   network-first, falling back to the last cached scorecard offline.
  * - Writes and WebSocket traffic are never cached.
  */
-const SHELL_CACHE = 'krikbuzz-shell-v17';
-const DATA_CACHE = 'krikbuzz-data-v17';
+const SHELL_CACHE = 'krikbuzz-shell-v18';
+const DATA_CACHE = 'krikbuzz-data-v18';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/manifest.json', '/icon.svg', '/icon-maskable.svg'];
 
 self.addEventListener('install', (event) => {
@@ -24,17 +25,22 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) {
     // Network-first: live data when online, last scorecard when offline.
     event.respondWith(fetch(event.request).then((res) => {
-      const copy = res.clone();
-      caches.open(DATA_CACHE).then((c) => c.put(event.request, copy));
+      if (res.ok) { const copy = res.clone();
+        caches.open(DATA_CACHE).then((c) => c.put(event.request, copy)); }
       return res;
     }).catch(() => caches.match(event.request).then((hit) => hit || new Response(
       JSON.stringify({ error: 'offline', message: 'You are offline; showing the last cached scorecard.' }),
       { status: 503, headers: { 'Content-Type': 'application/json' } }))));
     return;
   }
-  event.respondWith(caches.match(event.request).then((hit) => hit || fetch(event.request).then((res) => {
-    const copy = res.clone();
-    caches.open(SHELL_CACHE).then((c) => c.put(event.request, copy));
-    return res;
-  })));
+  // Stale-while-revalidate: serve the cached shell immediately (never a
+  // blank page on flaky stadium/train networks) and refresh it behind.
+  event.respondWith(caches.match(event.request).then((hit) => {
+    const refresh = fetch(event.request).then((res) => {
+      if (res.ok) { const copy = res.clone();
+        caches.open(SHELL_CACHE).then((c) => c.put(event.request, copy)); }
+      return res;
+    }).catch(() => hit);
+    return hit || refresh;
+  }));
 });

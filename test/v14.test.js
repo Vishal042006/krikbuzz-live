@@ -24,7 +24,7 @@ test('v14 premium UI: navy hero, glass chrome, reveal motion, a11y', () => {
   assert.match(js, /theme-color/);
   assert.match(js, /IntersectionObserver/);
   assert.match(js, /in-view/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v17/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v18/);
   // contract surfaces untouched
   for (const id of ['scoreboard', 'match-browser', 'match-ticker', 'panel-live', 'panel-analyst'])
     assert.match(html, new RegExp(`id="${id}"`), id);

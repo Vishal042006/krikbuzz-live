@@ -37,5 +37,5 @@ test('v16 pixelised clean UI: stepped corners, steps animation, reduced motion',
   assert.match(css, /steps\(2\)/);
   assert.match(css, /@keyframes pxBowl/);
   assert.match(css, /@keyframes pxSwing/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v17/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v18/);
 });

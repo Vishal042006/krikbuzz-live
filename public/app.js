@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v17 client: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v18 client: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -35,7 +35,7 @@ function renderFreshness() {
     : stale ? `No new ball for ${secs}s — connection may be catching up…`
     : `Updated ${secs === 0 ? 'just now' : secs + 's ago'} · reconnect-safe replay by sequence number`;
 }
-setInterval(renderFreshness, 1000);
+setInterval(() => { if (!document.hidden) renderFreshness(); }, 1000);
 addEventListener('offline', () => { setConn('Offline — last scorecard shown', 'down'); renderFreshness(); });
 addEventListener('online', () => { setConn('Back online — catching up…', 'live'); renderFreshness(); });
 document.addEventListener('visibilitychange', () => {
@@ -75,6 +75,8 @@ tabs.forEach((tab, i) => {
   tab.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') selectTab(tabs[(i + 1) % tabs.length], true);
     if (e.key === 'ArrowLeft') selectTab(tabs[(i - 1 + tabs.length) % tabs.length], true);
+    if (e.key === 'Home') { e.preventDefault(); selectTab(tabs[0], true); }
+    if (e.key === 'End') { e.preventDefault(); selectTab(tabs[tabs.length - 1], true); }
   });
 });
 
@@ -1207,4 +1209,13 @@ bindFieldToggle('field-all-btn', () => fieldShowAll, (v) => { fieldShowAll = v; 
 $('goto-field-btn')?.addEventListener('click', () => {
   selectTab($('tab-commentary'));
   document.querySelector('.field-card')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+});
+
+/* v18: '/' jumps to match search from anywhere (not while typing). */
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  const search = $('match-search');
+  if (search) { e.preventDefault(); search.focus(); search.select(); }
 });

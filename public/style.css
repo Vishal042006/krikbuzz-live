@@ -830,3 +830,22 @@ html[data-theme=dark] .field-toggle.on{background:#dbe9f5;color:#0d1620}
 @media(prefers-reduced-motion:reduce){
   .shot-trail,.fielder-ring{animation:none!important}
 }
+
+/* ============================================================
+   v18 — realtime UX polish: rendering performance on cheap
+   phones, forced-colors (Windows High Contrast) support,
+   balanced headings, comfortable touch targets.
+   ============================================================ */
+h1,h2,h3{text-wrap:balance}
+.panel,.browser,.hero{content-visibility:auto;contain-intrinsic-size:auto 480px}
+button,.ticker-item,.match-card{min-height:44px}
+@media(forced-colors:active){
+  .live-pill,.tabs [role=tab][aria-selected=true],.field-toggle.on,.field-chip.on{
+    forced-color-adjust:none}
+  button:focus-visible,[role=tab]:focus-visible,a:focus-visible,.match-card:focus-visible{
+    outline:3px solid Highlight;outline-offset:3px}
+  .winprob-bar,.poll-bar,.pressure-bar,.xp-bar{border:1px solid CanvasText}
+}
+@media(prefers-reduced-motion:reduce){
+  .shot-trail,.fielder-ring{animation:none!important}
+}
