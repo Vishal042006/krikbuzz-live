@@ -102,5 +102,5 @@ test('v19 phone optimisation CSS', () => {
   assert.match(css, /\.more-sheet\{position:fixed/); // thumb bottom sheet
   assert.match(css, /\.role-picker\{grid-template-columns:1fr\}/);
   assert.match(css, /scroll-snap-type:x mandatory/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v19/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20)/);
 });

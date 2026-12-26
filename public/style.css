@@ -941,3 +941,15 @@ html[data-theme=dark] .role-switch .chip-btn.on{background:#dbe9f5;color:#0d1620
   footer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){.more-sheet{animation:none}}
+
+/* v20 — accessible live updates: pause/announcement controls,
+   forced-colors (Windows High Contrast) support, complete focus rings */
+.hero-actions{flex-wrap:wrap;gap:8px}
+#pause-btn.on{background:var(--gold);color:#14324f;border-color:transparent;font-weight:700}
+input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(forced-colors:active){
+  button,a,input,select,textarea,.card,.hero,.match-card{border:1px solid ButtonText}
+  .live-pill,#pause-btn.on,.tabs [role=tab][aria-selected=true]{forced-color-adjust:none}
+  button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid Highlight;outline-offset:2px}
+  .winprob-bar,.poll-bar,.xp-bar,.pressure-bar{border:1px solid CanvasText}
+}

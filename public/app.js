@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v19 client: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v20 client: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -24,9 +24,52 @@ let lastUpdateAt = 0;
 let matchesLoaded = false;
 const prevCardScores = new Map();
 const badgeHue = (name) => [...String(name || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-function announce(text) { const el = $('sr-announcer'); if (el) { el.textContent = ''; requestAnimationFrame(() => { el.textContent = text; }); } }
+/* v20 accessible live updates: the fan controls the stream.
+   Announcements (boundaries/wickets/over ends + chat) can be muted and
+   the choice persists; pausing queues balls instead of dropping them,
+   so resume replays in sequence order with no confetti/announce spam. */
+let announceOn = localStorage.getItem('krikbuzz-announce') !== '0';
+let updatesPaused = false;
+let pausedQueue = [];
+function announce(text) {
+  if (!announceOn) return;
+  const el = $('sr-announcer');
+  if (el) { el.textContent = ''; requestAnimationFrame(() => { el.textContent = text; }); }
+}
+function applyAnnouncePref() {
+  const btn = $('announce-btn');
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(announceOn));
+    btn.textContent = announceOn ? 'Announcements on' : 'Announcements off';
+  }
+  $('sr-announcer')?.setAttribute('aria-live', announceOn ? 'polite' : 'off');
+  $('chat')?.setAttribute('aria-live', announceOn ? 'polite' : 'off');
+}
+function renderPauseBtn() {
+  const btn = $('pause-btn'); if (!btn) return;
+  btn.setAttribute('aria-pressed', String(updatesPaused));
+  btn.textContent = updatesPaused
+    ? `Resume updates${pausedQueue.length ? ` · ${pausedQueue.length} waiting` : ''}`
+    : 'Pause updates';
+  btn.classList.toggle('on', updatesPaused);
+}
+function setPaused(paused) {
+  updatesPaused = paused;
+  if (!paused && pausedQueue.length) {
+    const queued = pausedQueue; pausedQueue = [];
+    queued.forEach((b) => addBall({ ...b, replay: true }));
+    refreshLeaderboard();
+  }
+  renderPauseBtn(); renderFreshness();
+}
 function renderFreshness() {
-  const el = $('score-updated'); if (!el || !lastUpdateAt) return;
+  const el = $('score-updated'); if (!el) return;
+  if (updatesPaused) {
+    el.classList.add('stale');
+    el.textContent = `Paused by you — ${pausedQueue.length} ball${pausedQueue.length === 1 ? '' : 's'} waiting. Resume to catch up in order; nothing is lost.`;
+    return;
+  }
+  if (!lastUpdateAt) return;
   const secs = Math.max(0, Math.round((Date.now() - lastUpdateAt) / 1000));
   const stale = secs > 20 || !navigator.onLine;
   el.classList.toggle('stale', stale);
@@ -314,6 +357,7 @@ function switchSimulator(m) {
   currentMatch = m;
   lastSeq = Number(seqMap()[m.id] || 0);
   seen = new Set(); ballHistory = []; state = null; displayedRuns = null;
+  pausedQueue = []; renderPauseBtn(); // queued balls belong to the old match
   $('feed').innerHTML = '<li class="muted">Waiting for the first ball…</li>';
   $('chat').innerHTML = '<li class="muted">No messages yet. Say hello!</li>';
   $('scoreboard').innerHTML = '<div class="skeleton sk-score" aria-hidden="true"></div><p class="muted">Loading live score…</p>';
@@ -812,9 +856,14 @@ function connect() {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'hello') {
       if (msg.match) { currentMatch = msg.match; renderHeroMeta(); }
-      renderScore(msg.scoreboard); refreshInsights(); refreshSummary();
+      if (!updatesPaused) { renderScore(msg.scoreboard); refreshInsights(); refreshSummary(); }
     }
-    if (msg.type === 'ball') { addBall(msg); refreshLeaderboard(); }
+    if (msg.type === 'ball') {
+      if (updatesPaused) {
+        if (!seen.has(msg.seq) && !pausedQueue.some((b) => b.seq === msg.seq)) pausedQueue.push(msg);
+        renderPauseBtn(); renderFreshness();
+      } else { addBall(msg); refreshLeaderboard(); }
+    }
     if (msg.type === 'prediction-result') onPredictionResult(msg.results || []);
     if (msg.type === 'chat') addChat(msg);
     if (msg.type === 'poll') refreshPoll();
@@ -831,6 +880,15 @@ function connect() {
   };
   ws.onerror = () => ws.close();
 }
+
+/* ---------- v20 pause / announcement controls ---------- */
+$('pause-btn')?.addEventListener('click', () => setPaused(!updatesPaused));
+$('announce-btn')?.addEventListener('click', () => {
+  announceOn = !announceOn;
+  try { localStorage.setItem('krikbuzz-announce', announceOn ? '1' : '0'); } catch {}
+  applyAnnouncePref();
+  if (announceOn) announce('Announcements on. Boundaries, wickets and over ends will be announced.');
+});
 
 /* ---------- wicket notifications (Bonus: client-side Web Notifications) ---------- */
 function renderNotifyBtn() {
@@ -934,7 +992,7 @@ try {
   if (cached?.lastSeq) { renderScore(cached); $('score-updated').textContent = 'Showing last saved scorecard while connecting…'; }
 } catch {}
 renderAuth(); applyViewRole(!!user);
-renderNotifyBtn();
+renderNotifyBtn(); applyAnnouncePref(); renderPauseBtn();
 refreshMatches();
 setInterval(refreshMatches, 30000);
 api(`/api/matches/${currentMatchId}/chat`).then(({ messages }) => messages.forEach(addChat)).catch(() => {});
@@ -1193,6 +1251,7 @@ addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'm') setMore(!moreOpen);
   if (e.key.toLowerCase() === 's') $('share-btn')?.click();
   if (e.key.toLowerCase() === 't') $('theme-btn')?.click();
+  if (e.key.toLowerCase() === 'p') setPaused(!updatesPaused);
 });
 
 /* ---------- v17 perfect cricket field: technical markings + positions ---------- */

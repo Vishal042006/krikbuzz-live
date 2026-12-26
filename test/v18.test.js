@@ -27,7 +27,7 @@ test('v18 realtime headers: API no-store, shell revalidates, contract exact', as
 
 test('v18 SW: stale-while-revalidate shell, only ok responses cached', () => {
   const sw = pub('sw.js');
-  assert.match(sw, /krikbuzz-shell-v19/);
+  assert.match(sw, /krikbuzz-shell-v(19|20)/);
   assert.match(sw, /[Ss]tale-while-revalidate/);
   assert.match(sw, /if \(res\.ok\)/);
   assert.match(sw, /return hit \|\| refresh/);
