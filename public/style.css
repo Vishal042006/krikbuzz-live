@@ -953,3 +953,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus
   button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid Highlight;outline-offset:2px}
   .winprob-bar,.poll-bar,.xp-bar,.pressure-bar{border:1px solid CanvasText}
 }
+
+/* v21 — performance: long lists/cards render only near the viewport,
+   so a ball update never reflows hundreds of off-screen rows */
+.feed li,.chat li,.match-card,.leaderboard li{content-visibility:auto;contain-intrinsic-size:auto 56px}
+.match-card{contain-intrinsic-size:auto 120px}

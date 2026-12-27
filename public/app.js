@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v20 client: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v21 client: performance / realtime responsiveness (one insights fetch per ball instead of two, hidden-panel charts/leaderboard skipped with dirty-flag catch-up on tab open, rAF-coalesced chart renders, polling pauses in hidden tabs, data-saver light mode, debounced search; frontend only, API contract unchanged). v20: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -20,6 +20,18 @@ let seen = new Set();
 let ballHistory = []; // current epoch, both innings, for wagon/manhattan/worm
 let displayedRuns = null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* v21 performance: don't burn a cheap phone's main thread (or a fan's
+   data) on panels nobody is looking at. Hidden work is marked dirty
+   and caught up when its tab opens; data-saver slows polling and
+   skips confetti. Visible score/feed updates are never deferred. */
+const dataSaver = !!(navigator.connection && navigator.connection.saveData);
+function panelVisible(id) { const el = $(id); return !!el && !el.hidden; }
+function yieldToMain() {
+  return globalThis.scheduler?.yield ? scheduler.yield()
+    : new Promise((r) => setTimeout(r, 0));
+}
+let vizDirty = false, insightsDirty = false, leaderboardDirty = false;
+let lastInsightsData = null;
 let lastUpdateAt = 0;
 let matchesLoaded = false;
 const prevCardScores = new Map();
@@ -58,7 +70,7 @@ function setPaused(paused) {
   if (!paused && pausedQueue.length) {
     const queued = pausedQueue; pausedQueue = [];
     queued.forEach((b) => addBall({ ...b, replay: true }));
-    refreshLeaderboard();
+    refreshLeaderboard(true);
   }
   renderPauseBtn(); renderFreshness();
 }
@@ -76,13 +88,16 @@ function renderFreshness() {
   el.textContent = !navigator.onLine
     ? `Offline — showing last score from ${secs}s ago. Reconnecting automatically…`
     : stale ? `No new ball for ${secs}s — connection may be catching up…`
-    : `Updated ${secs === 0 ? 'just now' : secs + 's ago'} · reconnect-safe replay by sequence number`;
+    : `Updated ${secs === 0 ? 'just now' : secs + 's ago'} · reconnect-safe replay by sequence number${dataSaver ? ' · Data saver on — lighter updates' : ''}`;
 }
 setInterval(() => { if (!document.hidden) renderFreshness(); }, 1000);
 addEventListener('offline', () => { setConn('Offline — last scorecard shown', 'down'); renderFreshness(); });
 addEventListener('online', () => { setConn('Back online — catching up…', 'live'); renderFreshness(); });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && state) { refreshInsights(); refreshSummary(); renderFreshness(); }
+  if (document.hidden) return; // polling below also pauses while hidden
+  renderFreshness(); refreshMatches(); refreshPoll();
+  if (leaderboardDirty) refreshLeaderboard(true);
+  if (state) { refreshInsights(); refreshSummary(); }
 });
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -148,6 +163,27 @@ function selectTab(tab, focus) {
   });
   document.querySelectorAll('#bottom-nav button').forEach((b) =>
     b.classList.toggle('on', b.dataset.tab === tab.id));
+  // v21: paint the tab first (INP), then catch up any work skipped
+  // while this panel was hidden.
+  const panelId = tab.getAttribute('aria-controls');
+  if (panelId === 'panel-predictions' && leaderboardDirty) refreshLeaderboard(true);
+  if (panelId === 'panel-live' || panelId === 'panel-commentary' || panelId === 'panel-analyst') {
+    yieldToMain().then(() => {
+      if (panelId === 'panel-live') renderPlayers();
+      if (panelId === 'panel-commentary') {
+        renderField(); renderModeBriefs();
+        if (lastInsightsData) renderV7(lastInsightsData);
+      }
+      if (panelId === 'panel-analyst') {
+        renderViz(); renderModeBriefs();
+        if (lastInsightsData) {
+          renderV7(lastInsightsData); renderV8(lastInsightsData);
+          drawMomentum(lastInsightsData.momentum || []);
+        }
+      }
+      if (panelId !== 'panel-live') insightsDirty = false;
+    });
+  }
   if (focus) tab.focus();
 }
 tabs.forEach((tab, i) => {
@@ -366,7 +402,11 @@ function switchSimulator(m) {
   api(`/api/matches/${currentMatchId}/chat`).then(({ messages }) => messages.forEach(addChat)).catch(() => {});
   connect();
 }
-$('match-search')?.addEventListener('input', () => renderBrowser());
+let searchTimer = null;
+$('match-search')?.addEventListener('input', () => {
+  clearTimeout(searchTimer); // v21: one render per pause, not per keystroke
+  searchTimer = setTimeout(() => renderBrowser(), 120);
+});
 document.querySelectorAll('.chip-filter').forEach((b) => b.addEventListener('click', () => {
   matchFilter = b.dataset.filter;
   document.querySelectorAll('.chip-filter').forEach((x) => x.classList.toggle('on', x === b));
@@ -447,8 +487,9 @@ function renderInsights(ins, momentum) {
       eq.className = 'equation';
     }
   }
-  drawMomentum(momentum || []);
-  renderModeBriefs();
+  if (panelVisible('panel-analyst')) drawMomentum(momentum || []);
+  else insightsDirty = true; // canvas redrawn on Analyst open
+  if (panelVisible('panel-commentary') || panelVisible('panel-analyst')) renderModeBriefs();
 }
 function drawMomentum(points) {
   const canvas = $('momentum');
@@ -479,14 +520,25 @@ function drawMomentum(points) {
     if (p.runs === 6) { ctx.fillStyle = '#e8c15a'; ctx.beginPath(); ctx.arc(x(i), y(p.winProb), 3.5, 0, 7); ctx.fill(); }
   });
 }
-let insightsTimer = null;
+let insightsTimer = null, insightsInFlight = false, insightsPending = false;
 function refreshInsights() {
   clearTimeout(insightsTimer);
   insightsTimer = setTimeout(async () => {
+    if (insightsInFlight) { insightsPending = true; return; } // coalesce
+    insightsInFlight = true;
     try {
+      // v21: ONE fetch feeds score insights + v7 + v8 (was two
+      // identical requests per ball).
       const data = await api(`/api/matches/${currentMatchId}/insights`);
+      lastInsightsData = data;
       renderInsights(data.insights, data.momentum);
+      if (panelVisible('panel-commentary') || panelVisible('panel-analyst')) {
+        renderV7(data);
+        if (panelVisible('panel-analyst')) renderV8(data); else insightsDirty = true;
+      } else insightsDirty = true;
     } catch { /* keep last shown; offline scorecard remains */ }
+    insightsInFlight = false;
+    if (insightsPending) { insightsPending = false; refreshInsights(); }
   }, 250);
 }
 async function refreshSummary() {
@@ -526,7 +578,7 @@ function trackBall(ball) {
   if (!ballHistory.some((b) => b.seq === ball.seq)) ballHistory.push(ball);
   ballHistory.sort((a, b) => a.seq - b.seq);
   if (ballHistory.length > 600) ballHistory.splice(0, ballHistory.length - 600);
-  renderViz();
+  scheduleViz();
 }
 const curInningsBalls = () => {
   if (!ballHistory.length) return [];
@@ -540,8 +592,21 @@ function shotAngle(ball) {
   if (ball.runs === 4) h = 40 + (h % 260);             // boundaries spread square/behind
   return (h - 90) * Math.PI / 180;
 }
+let vizScheduled = false;
+function scheduleViz() {
+  if (vizScheduled) return; // replay bursts collapse to one chart render
+  vizScheduled = true;
+  requestAnimationFrame(() => { vizScheduled = false; renderViz(); });
+}
 function renderViz() {
-  renderWagon(); renderManhattan(); renderWorm(); renderPlayers(); renderTimeline(); renderModeBriefs();
+  // v21: only render what is on screen. Analyst charts (the heavy
+  // SVG rebuilds) wait until Analyst opens; players are Live-only.
+  if (panelVisible('panel-live')) renderPlayers();
+  if (panelVisible('panel-analyst')) {
+    renderWagon(); renderManhattan(); renderWorm(); renderTimeline();
+    vizDirty = false;
+  } else vizDirty = true;
+  if (panelVisible('panel-commentary') || panelVisible('panel-analyst')) renderModeBriefs();
 }
 function renderWagon() {
   const svg = $('wagon'); if (!svg) return;
@@ -684,7 +749,7 @@ function animateTrajectory(ball) {
 }
 /* Confetti: six / wicket / correct prediction (win) / new badge. */
 function confettiBurst(kind) {
-  if (reducedMotion) return;
+  if (reducedMotion || dataSaver) return;
   const cv = $('confetti'), ctx = cv.getContext('2d');
   cv.width = innerWidth; cv.height = innerHeight;
   const palettes = {
@@ -721,7 +786,7 @@ async function loadHistory() {
       if (!ballHistory.some((x) => x.seq === b.seq)) ballHistory.push(b);
     });
     ballHistory.sort((a, b) => a.seq - b.seq);
-    renderViz();
+    scheduleViz();
   } catch { /* live balls will build the charts */ }
 }
 
@@ -808,7 +873,10 @@ function renderGameCard(me) {
   }
   knownBadges = ids;
 }
-async function refreshLeaderboard() {
+async function refreshLeaderboard(force) {
+  // v21: no per-ball fetch for a hidden Predict panel; catch up on open.
+  if (!force && !panelVisible('panel-predictions')) { leaderboardDirty = true; return; }
+  leaderboardDirty = false;
   try {
     const { leaderboard } = await api(`/api/matches/${currentMatchId}/leaderboard`);
     const maxXp = Math.max(1, ...leaderboard.map((r) => r.xp || 0));
@@ -831,7 +899,7 @@ async function refreshLeaderboard() {
 }
 function onPredictionResult(results) {
   const mine = user && results.find((r) => r.userId === user.id);
-  refreshLeaderboard();
+  refreshLeaderboard(true); // badge/XP celebration even off-panel
   if (!mine) return;
   if (mine.points === 10) {
     confettiBurst('win');
@@ -994,7 +1062,7 @@ try {
 renderAuth(); applyViewRole(!!user);
 renderNotifyBtn(); applyAnnouncePref(); renderPauseBtn();
 refreshMatches();
-setInterval(refreshMatches, 30000);
+setInterval(() => { if (!document.hidden) refreshMatches(); }, dataSaver ? 60000 : 30000);
 api(`/api/matches/${currentMatchId}/chat`).then(({ messages }) => messages.forEach(addChat)).catch(() => {});
 refreshLeaderboard();
 loadHistory();
@@ -1134,11 +1202,6 @@ function renderV8(data) {
   if ($('fow')) $('fow').textContent = fow.length
     ? fow.map(f => `${f.wicket}-${f.score} (${f.batter}, ${f.over} ov)`).join(' · ') : 'No wickets yet.';
 }
-const origRefreshInsights = refreshInsights;
-refreshInsights = function () {
-  origRefreshInsights();
-  setTimeout(async () => { try { const d = await api(`/api/matches/${currentMatchId}/insights`); renderV7(d); renderV8(d); } catch {} }, 300);
-};
 async function refreshPoll() {
   try {
     const { poll } = await api(`/api/matches/${currentMatchId}/poll`);
@@ -1154,7 +1217,7 @@ document.querySelectorAll('.poll-btn').forEach((b) => b.addEventListener('click'
   try { await api(`/api/matches/${currentMatchId}/poll`, { method:'POST', body: JSON.stringify({ choice: b.dataset.choice }) }); refreshPoll(); }
   catch (e) { $('poll-result').textContent = e.message; }
 }));
-refreshPoll(); setInterval(refreshPoll, 15000);
+refreshPoll(); setInterval(() => { if (!document.hidden) refreshPoll(); }, dataSaver ? 30000 : 15000);
 
 /* Share scorecard image (canvas download / Web Share) */
 $('share-btn')?.addEventListener('click', async () => {
@@ -1275,6 +1338,7 @@ function pixelFielder(f) {
 }
 function renderField(data) {
   if (data) fieldData = data;
+  if (!panelVisible('panel-commentary')) return; // v21: drawn on open
   const svg = $('cricket-field'); if (!svg || !fieldData) return;
   const f = fieldData;
   $('field-phase').textContent = f.phase;
