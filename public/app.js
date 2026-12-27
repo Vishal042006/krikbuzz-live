@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v21 client: performance / realtime responsiveness (one insights fetch per ball instead of two, hidden-panel charts/leaderboard skipped with dirty-flag catch-up on tab open, rAF-coalesced chart renders, polling pauses in hidden tabs, data-saver light mode, debounced search; frontend only, API contract unchanged). v20: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v22 client: prominent live-ground pixel simulator in the hero (full animated ground for every viewer by default — delivery, shot trail to the named zone, wicket stumps, replay; phone-first, reduced-motion/data-saver static). v21: performance / realtime responsiveness (one insights fetch per ball instead of two, hidden-panel charts/leaderboard skipped with dirty-flag catch-up on tab open, rAF-coalesced chart renders, polling pauses in hidden tabs, data-saver light mode, debounced search; frontend only, API contract unchanged). v20: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -1249,22 +1249,132 @@ $('share-btn')?.addEventListener('click', async () => {
 });
 
 
-/* ---------- v16 pixel stage + mode briefs ---------- */
+/* ---------- v22 live ground simulator (pixel stage, restored prominent) ----------
+   The ground the fans loved, back where everyone sees it: a full pixel
+   ground in the hero for the default Viewer — no login, no More menu.
+   Every ball is bowled bowler -> batter, then the shot travels on a
+   trail to its named fielding zone (ball.shot, same geometry as the
+   commentator field + wagon). Wickets hit the stumps. Replay re-runs
+   the last ball. Reduced-motion / data-saver get the final frame only. */
+let lastGroundBall = null, groundAnim = null;
+const GROUND_DEFAULT_FIELD = ['bowler','keeper','slip','point','cover','extraCover','midOff','midOn','midwicket','squareLeg','fineLeg'];
+function groundFielders() {
+  const list = (typeof fieldData !== 'undefined' && fieldData && fieldData.fielders) || null;
+  if (list && list.length) return list;
+  return GROUND_DEFAULT_FIELD.map((id) => ({ id, ...FIELD_POSITIONS[id] }));
+}
+function groundShotPoint(ball) {
+  if (!ball) return null;
+  if (ball.wicket) return { x: 200, y: 252, name: 'Bowled / stumps', short: 'WKT' };
+  if (ball.shot && Number.isFinite(ball.shot.x)) return ball.shot;
+  // Fallback zone from the outcome alone (never invents a score, just a
+  // direction for the animation): boundaries to the rope, singles infield.
+  const zones = ['deepCover','cowCorner','longOn','thirdMan','deepPoint','longOff','fineLeg','deepMidwicket'];
+  const infield = ['cover','midwicket','point','squareLeg','midOff','midOn'];
+  const pick = ball.runs >= 4 ? zones : infield;
+  const id = pick[Math.abs(ball.seq || 0) % pick.length];
+  return { ...FIELD_POSITIONS[id], id };
+}
+function renderGroundSim(ball, progress) {
+  const svg = $('ground-sim-svg'); if (!svg) return;
+  const shot = groundShotPoint(ball);
+  let rings = '';
+  for (let r = 186; r > 30; r -= 26) rings += `<circle cx="200" cy="200" r="${r}" fill="${(186 - r) / 26 % 2 ? '#2f9e63' : '#35ad6d'}"/>`;
+  const fielders = groundFielders().filter((f) => f.id !== 'bowler' && f.id !== 'keeper');
+  const phone = innerWidth < 560;
+  const labels = fielders.filter((f) => f.ring === 'deep').map((f) => {
+    const anchor = f.x > 318 ? 'end' : f.x < 82 ? 'start' : 'middle';
+    const dx = anchor === 'end' ? -11 : anchor === 'start' ? 11 : 0;
+    const dy = f.y < 70 ? 22 : f.y > 330 ? -14 : 4;
+    return fieldLabel(f.x + dx, f.y + dy, phone ? f.short : f.name, anchor);
+  }).join('');
+  const trail = shot ? `<path id="ground-trail" class="ground-trail${ball && ball.wicket ? ' wicket' : ball && ball.runs === 6 ? ' six' : ball && ball.runs === 4 ? ' four' : ''}" pathLength="100" d="M200 238 Q ${(200 + shot.x) / 2} ${(238 + shot.y) / 2 - 26} ${shot.x} ${shot.y}"/>` : '';
+  const shotLabel = shot && ball ? fieldLabel(Math.min(356, Math.max(44, shot.x)), shot.y < 60 ? shot.y + 26 : shot.y - 16, phone ? (shot.short || shot.name) : shot.name) : '';
+  svg.innerHTML = `
+    <defs><clipPath id="ground-clip"><circle cx="200" cy="200" r="186"/></clipPath></defs>
+    <g clip-path="url(#ground-clip)">${rings}
+      <rect x="148" y="126" width="104" height="148" fill="rgba(217,196,143,.35)"/></g>
+    <rect x="166" y="2" width="68" height="12" class="sightscreen"/>
+    <rect x="166" y="386" width="68" height="12" class="sightscreen"/>
+    <circle cx="200" cy="200" r="186" class="boundary-rope"/>
+    <path class="circle-30" d="M108 150 A92 92 0 0 1 292 150 L292 250 A92 92 0 0 1 108 250 Z"/>
+    <g class="pitch-markings">
+      <rect x="186" y="138" width="28" height="124" class="pitch-strip"/>
+      <line x1="172" y1="150" x2="228" y2="150" class="crease-line"/>
+      <line x1="172" y1="250" x2="228" y2="250" class="crease-line"/>
+      <line x1="176" y1="162" x2="224" y2="162" class="crease-line popping"/>
+      <line x1="176" y1="238" x2="224" y2="238" class="crease-line popping"/>
+      <g class="field-stumps${ball && ball.wicket && progress >= 1 ? ' fallen' : ''}"><rect x="193" y="248" width="3" height="8"/><rect x="198.5" y="248" width="3" height="8"/><rect x="204" y="248" width="3" height="8"/></g>
+      <g class="field-stumps"><rect x="193" y="144" width="3" height="8"/><rect x="198.5" y="144" width="3" height="8"/><rect x="204" y="144" width="3" height="8"/></g>
+    </g>
+    ${trail}
+    ${fielders.map(pixelFielder).join('')}
+    ${labels}
+    <use href="#px-keeper" x="186" y="258" width="28" height="28" class="ground-keeper"/>
+    <use href="#px-bowler" x="182" y="112" width="36" height="36" class="ground-bowler"/>
+    <use href="#px-batter" id="stage-batter" x="204" y="206" width="40" height="40" class="ground-batter${ball && progress > 0.35 ? ' swing' : ''}"/>
+    ${shotLabel}
+    <g id="ground-ball" data-stage-ball="1" transform="translate(200 146)"><circle r="7" class="ground-ball-core"/><path d="M-4 -5 Q0 0 -4 5 M4 -5 Q0 0 4 5" class="ground-ball-seam"/></g>`;
+  // Final-frame placement when not animating (reduced motion, replay end,
+  // first paint): ball rests at the shot zone, trail fully drawn.
+  if (shot && progress >= 1) {
+    const b = $('ground-ball'); if (b) b.setAttribute('transform', `translate(${shot.x} ${shot.y})`);
+    const t = $('ground-trail'); if (t) t.style.strokeDashoffset = '0';
+  }
+}
 function animateStage(ball) {
   const stage = $('pixel-stage'); if (!stage) return;
-  const cap = $('stage-caption');
+  lastGroundBall = ball;
+  const cap = $('stage-caption'), chip = $('ground-outcome');
   stage.classList.remove('celebrate', 'wicket');
   void stage.offsetWidth;
-  const ballEl = $('stage-ball');
-  if (ballEl && !reducedMotion) { ballEl.classList.remove('bowl'); void ballEl.offsetWidth; ballEl.classList.add('bowl'); }
-  const batter = $('stage-batter');
-  if (batter && !reducedMotion) { batter.classList.remove('swing'); void batter.offsetWidth; batter.classList.add('swing'); }
   if (ball.wicket) stage.classList.add('wicket');
   if (ball.runs >= 4 || ball.wicket) stage.classList.add('celebrate');
-  if (cap) cap.textContent = ball.wicket ? `WICKET! ${ball.bowler} strikes — pixel crowd goes wild.`
-    : ball.runs === 6 ? `SIX! ${ball.batter} launches it into the pixel stands.`
-    : ball.runs === 4 ? `FOUR! ${ball.batter} finds the rope.`
-    : `${ball.bowler} to ${ball.batter} — ${ball.extra ? ball.extra : ball.runs + ' run' + (ball.runs === 1 ? '' : 's')}. Over ${ball.over}.${ball.ballInOver}.`;
+  if (chip) {
+    chip.textContent = ball.wicket ? 'WICKET!' : ball.extra ? ball.extra.toUpperCase()
+      : ball.runs === 6 ? 'SIX!' : ball.runs === 4 ? 'FOUR!'
+      : ball.runs === 0 ? 'DOT BALL' : `${ball.runs} RUN${ball.runs === 1 ? '' : 'S'}`;
+    chip.className = 'ground-outcome pop ' + (ball.wicket ? 'wicket' : ball.runs === 6 ? 'six' : ball.runs === 4 ? 'four' : '');
+  }
+  const shot = groundShotPoint(ball);
+  if (cap) cap.textContent = ball.wicket ? `WICKET! ${ball.bowler} strikes — stumps everywhere, pixel crowd goes wild.`
+    : ball.runs === 6 ? `SIX! ${ball.batter} launches it to ${shot ? shot.name : 'the stands'}.`
+    : ball.runs === 4 ? `FOUR! ${ball.batter} finds the rope at ${shot ? shot.name : 'the boundary'}.`
+    : `${ball.bowler} to ${ball.batter} — ${ball.extra ? ball.extra : ball.runs + ' run' + (ball.runs === 1 ? '' : 's')}${shot && ball.runs ? ' to ' + shot.name : ''}. Over ${ball.over}.${ball.ballInOver}.`;
+  if (reducedMotion || dataSaver || !shot) { renderGroundSim(ball, 1); return; }
+  // Continuous animation: delivery (bowler -> batter), then the shot
+  // (batter -> zone) along the trail. One rAF clock, no jumps.
+  if (groundAnim) cancelAnimationFrame(groundAnim);
+  renderGroundSim(ball, 0);
+  const ballEl = $('ground-ball'), trailEl = $('ground-trail');
+  if (!ballEl) return;
+  const t0 = performance.now(), DELIVERY = 480, SHOT = 720;
+  const quad = (p0, p1, p2, t) => ({
+    x: (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * p1.x + t * t * p2.x,
+    y: (1 - t) * (1 - t) * p0.y + 2 * (1 - t) * t * p1.y + t * t * p2.y,
+  });
+  const from = { x: 200, y: 146 }, crease = { x: 200, y: 238 };
+  const ctrl = { x: (200 + shot.x) / 2, y: (238 + shot.y) / 2 - 26 };
+  const step = (now) => {
+    const el = now - t0;
+    if (el < DELIVERY) {
+      const t = el / DELIVERY, e = t * t;
+      const p = quad(from, { x: 200, y: 205 }, crease, e);
+      ballEl.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+      if (trailEl) trailEl.style.strokeDashoffset = '100';
+      groundAnim = requestAnimationFrame(step);
+    } else if (el < DELIVERY + SHOT) {
+      const t = (el - DELIVERY) / SHOT, e = 1 - Math.pow(1 - t, 2);
+      const p = quad(crease, ctrl, shot, e);
+      ballEl.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+      if (trailEl) trailEl.style.strokeDashoffset = String(100 - 100 * e);
+      groundAnim = requestAnimationFrame(step);
+    } else {
+      groundAnim = null;
+      renderGroundSim(ball, 1);
+    }
+  };
+  groundAnim = requestAnimationFrame(step);
 }
 function briefItem(k, v, sub) {
   return `<div class="brief-item"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub || '')}</div></div>`;
@@ -1338,6 +1448,7 @@ function pixelFielder(f) {
 }
 function renderField(data) {
   if (data) fieldData = data;
+  renderGroundSim(lastGroundBall, 1); // v22: hero ground always live
   if (!panelVisible('panel-commentary')) return; // v21: drawn on open
   const svg = $('cricket-field'); if (!svg || !fieldData) return;
   const f = fieldData;
@@ -1425,10 +1536,17 @@ function bindFieldToggle(id, get, set) {
 bindFieldToggle('field-labels-btn', () => fieldShowLabels, (v) => { fieldShowLabels = v; });
 bindFieldToggle('field-shot-btn', () => fieldShowShot, (v) => { fieldShowShot = v; });
 bindFieldToggle('field-all-btn', () => fieldShowAll, (v) => { fieldShowAll = v; });
-$('goto-field-btn')?.addEventListener('click', () => {
+const gotoField = () => {
   selectTab($('tab-commentary'));
   document.querySelector('.field-card')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+};
+$('goto-field-btn')?.addEventListener('click', gotoField);
+$('ground-field-btn')?.addEventListener('click', gotoField);
+$('ground-replay')?.addEventListener('click', () => {
+  if (lastGroundBall) animateStage(lastGroundBall);
+  else { const c = $('stage-caption'); if (c) c.textContent = 'Waiting for the next ball — it will be bowled right here on the ground.'; }
 });
+renderGroundSim(null, 1); // v22: ground is painted before the first ball
 
 /* v18: '/' jumps to match search from anywhere (not while typing). */
 document.addEventListener('keydown', (e) => {

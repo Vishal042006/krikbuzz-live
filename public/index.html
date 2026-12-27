@@ -21,6 +21,7 @@
 <symbol id="px-analyst" viewBox="0 0 16 16"><rect x="4" y="1" width="7" height="2" fill="#333"/><rect x="5" y="3" width="5" height="4" fill="#c98a5e"/><rect x="5" y="5" width="5" height="1" fill="#14324f"/><rect x="5" y="7" width="5" height="4" fill="#0f766e"/><rect x="11" y="6" width="5" height="6" fill="#fff"/><rect x="12" y="10" width="1" height="1" fill="#149a66"/><rect x="13" y="9" width="1" height="2" fill="#e8a317"/><rect x="14" y="8" width="1" height="3" fill="#2b7fb8"/><rect x="5" y="11" width="2" height="4" fill="#334155"/><rect x="8" y="11" width="2" height="4" fill="#334155"/><rect x="4" y="15" width="3" height="1" fill="#111"/><rect x="8" y="15" width="3" height="1" fill="#111"/></symbol>
 <symbol id="px-ball" viewBox="0 0 16 16"><rect x="5" y="2" width="6" height="2" fill="#e5484d"/><rect x="3" y="4" width="10" height="8" fill="#e5484d"/><rect x="5" y="12" width="6" height="2" fill="#e5484d"/><rect x="6" y="4" width="1" height="8" fill="#fff"/><rect x="9" y="4" width="1" height="8" fill="#fff"/></symbol>
 <symbol id="px-trophy" viewBox="0 0 16 16"><rect x="4" y="2" width="8" height="6" fill="#f0b93e"/><rect x="2" y="3" width="2" height="3" fill="#e8a317"/><rect x="12" y="3" width="2" height="3" fill="#e8a317"/><rect x="7" y="8" width="2" height="3" fill="#e8a317"/><rect x="5" y="11" width="6" height="2" fill="#b97a06"/><rect x="4" y="13" width="8" height="2" fill="#14324f"/></symbol>
+<symbol id="px-keeper" viewBox="0 0 16 16"><rect x="4" y="1" width="7" height="2" fill="#14324f"/><rect x="5" y="3" width="5" height="4" fill="#8a5a34"/><rect x="9" y="5" width="1" height="1" fill="#14324f"/><rect x="5" y="7" width="5" height="4" fill="#14324f"/><rect x="2" y="8" width="3" height="3" fill="#f0b93e"/><rect x="11" y="8" width="3" height="3" fill="#f0b93e"/><rect x="5" y="11" width="2" height="4" fill="#fff"/><rect x="8" y="11" width="2" height="4" fill="#fff"/><rect x="4" y="15" width="3" height="1" fill="#14324f"/><rect x="8" y="15" width="3" height="1" fill="#14324f"/></symbol>
 </defs></svg>
 <a class="skip-link" href="#main">Skip to live match</a>
 <canvas id="confetti" aria-hidden="true"></canvas>
@@ -101,16 +102,20 @@
         </div>
       </div>
     </div>
-    <div id="pixel-stage" class="pixel-stage" aria-label="Pixel match stage">
-      <div class="px-crowd" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="px-pitch" aria-hidden="true">
-        <svg class="px px-bowler"><use href="#px-bowler"/></svg>
-        <span id="stage-ball" class="stage-ball"><svg class="px"><use href="#px-ball"/></svg></span>
-        <span class="px-stumps"><i></i><i></i><i></i></span>
-        <svg class="px px-batter" id="stage-batter"><use href="#px-batter"/></svg>
-        <svg class="px px-fan"><use href="#px-fan"/></svg>
+    <div id="pixel-stage" class="pixel-stage ground-sim" aria-label="Live ground simulator">
+      <div class="ground-head">
+        <div><h3>Live ground</h3><p>Pixel simulator · every ball animated on the ground</p></div>
+        <span id="ground-outcome" class="ground-outcome" role="status">READY</span>
       </div>
-      <p id="stage-caption" class="stage-caption">The pixel players are ready. Watch every ball land here.</p>
+      <div class="px-crowd" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <svg id="ground-sim-svg" viewBox="0 0 400 400" role="img" aria-label="Animated pixel cricket ground with boundary rope, 30-yard circle, pitch, fielders, bowler and batter. Each ball is bowled and the shot travels to its fielding zone."></svg>
+      <div class="ground-foot">
+        <p id="stage-caption" class="stage-caption">The pixel players are ready. Watch every ball land on the ground.</p>
+        <div class="ground-actions">
+          <button type="button" id="ground-replay">↻ Replay ball</button>
+          <button type="button" id="ground-field-btn" class="ghost">Field positions →</button>
+        </div>
+      </div>
     </div>
     <div class="stat-grid" id="stat-grid"></div>
     <div class="hero-foot"><p id="score-updated" class="muted small freshness"></p>

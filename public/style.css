@@ -958,3 +958,42 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus
    so a ball update never reflows hundreds of off-screen rows */
 .feed li,.chat li,.match-card,.leaderboard li{content-visibility:auto;contain-intrinsic-size:auto 56px}
 .match-card{contain-intrinsic-size:auto 120px}
+
+/* v22 — live ground simulator, prominent in the hero for every viewer.
+   Full pixel ground under the score: phone-first, thumb actions, the
+   ball bowled and the shot travelling to its named zone every delivery. */
+.ground-sim{margin-top:20px;border:2px solid rgba(255,255,255,.3);border-radius:10px;overflow:hidden;
+  background:linear-gradient(180deg,#0d2c46 0,#123a2a 100%);box-shadow:0 10px 28px rgba(0,0,0,.28)}
+.ground-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 4px}
+.ground-head h3{margin:0;font-size:1.12rem;color:#fff;letter-spacing:.01em}
+.ground-head p{margin:2px 0 0;font-size:.78rem;color:#b9d2c4;font-weight:650}
+.ground-outcome{flex:none;font-weight:900;letter-spacing:.06em;font-size:.82rem;color:#14324f;
+  background:#e8f3ec;border:2px solid rgba(0,0,0,.18);border-radius:999px;padding:7px 13px}
+.ground-outcome.four{background:#35c98a;color:#06281a}
+.ground-outcome.six{background:#f0b93e;color:#3a2a00}
+.ground-outcome.wicket{background:#e5484d;color:#fff}
+.ground-outcome.pop{animation:groundPop .45s steps(4)}
+@keyframes groundPop{40%{transform:scale(1.18) rotate(-2deg)}}
+#ground-sim-svg{display:block;width:100%;height:auto;max-height:min(94vw,540px);margin:2px auto 0}
+.ground-trail{fill:none;stroke:#fff;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.ground-trail.four{stroke:#7dffc4}.ground-trail.six{stroke:#ffd75e}.ground-trail.wicket{stroke:#ff8a8d}
+.ground-ball-core{fill:#e5484d;stroke:#fff;stroke-width:1.6}
+.ground-ball-seam{fill:none;stroke:#fff;stroke-width:1.2}
+.ground-batter.swing{animation:pxSwing .55s steps(4);transform-origin:224px 246px}
+.field-stumps.fallen rect{transform:rotate(64deg);transform-origin:200px 256px;opacity:.65}
+.ground-foot{padding:0 0 12px}
+.ground-sim .stage-caption{font-size:.94rem;padding:10px 14px 8px;background:transparent}
+.ground-actions{display:flex;gap:10px;padding:2px 14px 0}
+.ground-actions button{flex:1;min-height:48px;font-weight:800;border-radius:8px}
+@media(max-width:560px){
+  .ground-sim{margin-left:-4px;margin-right:-4px;border-radius:10px}
+  .ground-head{padding:12px 12px 2px}
+  .ground-head h3{font-size:1.05rem}
+  #ground-sim-svg{max-height:96vw}
+  .ground-actions{padding:2px 12px 0}
+  .ground-actions button{min-height:50px;font-size:.95rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .ground-outcome.pop,.ground-batter.swing{animation:none!important}
+}

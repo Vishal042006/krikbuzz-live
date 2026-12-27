@@ -11,7 +11,7 @@ test('v16 pixel characters: sprites for batter/bowler/fan/mic/analyst', () => {
     assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /id="pixel-stage"/);
   assert.match(html, /id="stage-caption"/);
-  assert.match(html, /id="stage-batter"/);
+  assert.match(pub('app.js'), /id="stage-batter"/); // v22: batter lives on the animated ground
 });
 
 test('v16 proper modes: Viewer premium, Commentator brief, Analyst brief', () => {
@@ -37,5 +37,5 @@ test('v16 pixelised clean UI: stepped corners, steps animation, reduced motion',
   assert.match(css, /steps\(2\)/);
   assert.match(css, /@keyframes pxBowl/);
   assert.match(css, /@keyframes pxSwing/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21)/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22)/);
 });
