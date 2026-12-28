@@ -76,9 +76,17 @@ function createApp(options = {}) {
     redisUrl: options.redisUrl,
     onMessage: (matchId, msg) => deliverLocal(matchId, msg),
   });
+  // v23 backpressure: a fan on a dead/slow link must not buffer balls
+  // without bound in server memory. Past ~1MB queued we terminate that one
+  // socket; the client reconnects and replays by seq, losing nothing.
+  const MAX_BUFFERED = 1024 * 1024;
   function deliverLocal(matchId, msg) {
     const raw = JSON.stringify(msg);
-    for (const c of clients) if (c.matchId === matchId && c.ws.readyState === 1) c.ws.send(raw);
+    for (const c of clients) {
+      if (c.matchId !== matchId || c.ws.readyState !== 1) continue;
+      if ((c.ws.bufferedAmount || 0) > MAX_BUFFERED) { clients.delete(c); try { c.ws.terminate(); } catch {} continue; }
+      try { c.ws.send(raw); } catch { clients.delete(c); }
+    }
   }
   function broadcast(matchId, msg) {
     deliverLocal(matchId, msg);
@@ -428,8 +436,9 @@ function createApp(options = {}) {
       const match = findMatch(matchId);
       if (!match) { ws.send(JSON.stringify({ type: 'error', error: 'match not found' })); return ws.close(); }
       const since = Number(url.searchParams.get('since') || 0);
-      const client = { ws, matchId };
+      const client = { ws, matchId, isAlive: true };
       clients.add(client);
+      ws.on('pong', () => { client.isAlive = true; }); // v23 heartbeat
       ws.send(JSON.stringify({ type: 'hello', matchId, match, scoreboard: cricket.scoreboard(matchBalls(matchId), match) }));
       for (const ball of matchBalls(matchId).filter((b) => b.seq > since)) {
         ws.send(JSON.stringify({ type: 'ball', ...ball, replay: true }));
@@ -439,18 +448,37 @@ function createApp(options = {}) {
     });
   });
 
+  // v23 heartbeat: protocol ping every 25s (under typical 60s proxy idle
+  // timeouts; browsers auto-pong). A socket that misses a whole cycle is
+  // half-open (lid closed, NAT expired) — terminate it so dead fans do not
+  // pile up holding buffers; live clients never notice.
+  function heartbeatTick() {
+    for (const c of clients) {
+      if (!c.isAlive) { clients.delete(c); try { c.ws.terminate(); } catch {} continue; }
+      c.isAlive = false;
+      try { c.ws.ping(); } catch { clients.delete(c); }
+    }
+  }
+  const heartbeatMs = options.heartbeatMs !== undefined ? options.heartbeatMs : 25000;
+  const heartbeatTimer = heartbeatMs > 0 ? setInterval(heartbeatTick, heartbeatMs) : null;
+  heartbeatTimer?.unref?.();
+
   let timer = null;
   function startSimulator(intervalMs = Number(process.env.SIMULATOR_INTERVAL_MS || 2500)) {
     if (timer) return timer;
-    for (const m of cricket.MATCHES) simulateBall(m.id); // every format live from boot
-    const tickAll = () => { for (const m of [...cricket.MATCHES, ...store.data.companions]) simulateBall(m.id); };
+    // v23: one match throwing must never kill the tick (or the process):
+    // isolate each fixture, log, and keep every other match live.
+    const safeBall = (id) => { try { simulateBall(id); } catch (err) { console.error('simulate', id, err && err.message); } };
+    for (const m of cricket.MATCHES) safeBall(m.id); // every format live from boot
+    const tickAll = () => { for (const m of [...cricket.MATCHES, ...store.data.companions]) safeBall(m.id); };
     timer = setInterval(tickAll, intervalMs);
     timer.unref?.();
     return timer;
   }
   return { app, server, store, simulateBall, startSimulator, leaderboard, liveData, companionFor,
     startLiveData: () => liveData.start(),
-    bus,
-    stop: () => { if (timer) clearInterval(timer); liveData.stop(); bus.close(); for (const c of clients) c.ws.close(); } };
+    bus, clients, heartbeatTick,
+    stop: () => { if (timer) clearInterval(timer); if (heartbeatTimer) clearInterval(heartbeatTimer);
+      liveData.stop(); bus.close(); for (const c of clients) c.ws.close(); store.flush(); } };
 }
 module.exports = { createApp };

@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v22 client: prominent live-ground pixel simulator in the hero (full animated ground for every viewer by default — delivery, shot trail to the named zone, wicket stumps, replay; phone-first, reduced-motion/data-saver static). v21: performance / realtime responsiveness (one insights fetch per ball instead of two, hidden-panel charts/leaderboard skipped with dirty-flag catch-up on tab open, rAF-coalesced chart renders, polling pauses in hidden tabs, data-saver light mode, debounced search; frontend only, API contract unchanged). v20: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v23 client: realtime resilience (exponential-backoff+jitter reconnect, instant reconnect when the network returns; server heartbeat + slow-client backpressure + crash-proof coalesced store saves). v22: prominent live-ground pixel simulator in the hero (full animated ground for every viewer by default — delivery, shot trail to the named zone, wicket stumps, replay; phone-first, reduced-motion/data-saver static). v21: performance / realtime responsiveness (one insights fetch per ball instead of two, hidden-panel charts/leaderboard skipped with dirty-flag catch-up on tab open, rAF-coalesced chart renders, polling pauses in hidden tabs, data-saver light mode, debounced search; frontend only, API contract unchanged). v20: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -11,7 +11,7 @@ let currentMatch = null;
 let allMatches = [];
 let matchFilter = 'all';
 let statusFilter = 'all';
-let wsRef = null; let wsToken = 0;
+let wsRef = null; let wsToken = 0; let wsRetry = 0; // v23 reconnect backoff
 const seqMap = () => { try { return JSON.parse(localStorage.getItem('krikbuzz-seq-map') || '{}'); } catch { return {}; } };
 let lastSeq = Number(seqMap()[currentMatchId] || 0);
 let state = null;
@@ -92,7 +92,9 @@ function renderFreshness() {
 }
 setInterval(() => { if (!document.hidden) renderFreshness(); }, 1000);
 addEventListener('offline', () => { setConn('Offline — last scorecard shown', 'down'); renderFreshness(); });
-addEventListener('online', () => { setConn('Back online — catching up…', 'live'); renderFreshness(); });
+addEventListener('online', () => { setConn('Back online — catching up…', 'live'); renderFreshness();
+  // v23: network is back — reconnect now instead of waiting out the backoff.
+  if (typeof connect === 'function' && (!wsRef || wsRef.readyState > 1)) { wsRetry = 0; connect(); } });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return; // polling below also pauses while hidden
   renderFreshness(); refreshMatches(); refreshPoll();
@@ -918,7 +920,7 @@ function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const ws = new WebSocket(`${proto}://${location.host}/ws?matchId=${encodeURIComponent(currentMatchId)}&since=${lastSeq}`);
   wsRef = ws;
-  ws.onopen = () => { if (tokenAtStart === wsToken) setConn(`Live · ${currentMatch ? fmtLabel(currentMatch.format) + (currentMatch.source === 'simulator-companion' ? ' simulated companion' : ' simulator') : 'simulator'}`, 'live'); };
+  ws.onopen = () => { wsRetry = 0; if (tokenAtStart === wsToken) setConn(`Live · ${currentMatch ? fmtLabel(currentMatch.format) + (currentMatch.source === 'simulator-companion' ? ' simulated companion' : ' simulator') : 'simulator'}`, 'live'); };
   ws.onmessage = (ev) => {
     if (tokenAtStart !== wsToken) return;
     const msg = JSON.parse(ev.data);
@@ -943,8 +945,13 @@ function connect() {
   };
   ws.onclose = () => {
     if (tokenAtStart !== wsToken) return; // intentional switch
+    // v23: exponential backoff + jitter (1s→30s cap) so a deploy/restart
+    // does not bring every fan back in the same instant; replay by seq
+    // still catches each client up whenever it lands.
+    const delay = Math.min(30000, 1000 * 2 ** wsRetry) + Math.random() * 500;
+    wsRetry += 1;
     setConn('Reconnecting… replay will catch you up', 'down');
-    setTimeout(() => { if (tokenAtStart === wsToken) connect(); }, 1500);
+    setTimeout(() => { if (tokenAtStart === wsToken) connect(); }, delay);
   };
   ws.onerror = () => ws.close();
 }
