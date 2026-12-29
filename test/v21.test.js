@@ -47,7 +47,7 @@ test('v21 replay bursts coalesce, polling pauses hidden, data-saver light', () =
   // search renders once per pause, not per keystroke
   assert.match(js, /searchTimer = setTimeout\(\(\) => renderBrowser\(\), 120\)/);
   assert.match(pub('style.css'), /v21 — performance/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22|23)/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22|23|24)/);
 });
 
 test('v21 contract exact: health + shell still served', async () => {

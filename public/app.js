@@ -1,5 +1,5 @@
 'use strict';
-/* Krikbuzz Live v23 client: realtime resilience (exponential-backoff+jitter reconnect, instant reconnect when the network returns; server heartbeat + slow-client backpressure + crash-proof coalesced store saves). v22: prominent live-ground pixel simulator in the hero (full animated ground for every viewer by default — delivery, shot trail to the named zone, wicket stumps, replay; phone-first, reduced-motion/data-saver static). v21: performance / realtime responsiveness (one insights fetch per ball instead of two, hidden-panel charts/leaderboard skipped with dirty-flag catch-up on tab open, rAF-coalesced chart renders, polling pauses in hidden tabs, data-saver light mode, debounced search; frontend only, API contract unchanged). v20: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v24 client: broadcast scorebug readability (THIS OVER strip with extras, over runs and bowler under Last 10; innings progress bar under the equation, format-aware T20 20 / ODI 50 / Test 90 cap; dot-ball % and boundary % in Analyst detailed stats only, Viewer essentials unchanged; frontend only, API contract unchanged). v23 client: realtime resilience (exponential-backoff+jitter reconnect, instant reconnect when the network returns; server heartbeat + slow-client backpressure + crash-proof coalesced store saves). v22: prominent live-ground pixel simulator in the hero (full animated ground for every viewer by default — delivery, shot trail to the named zone, wicket stumps, replay; phone-first, reduced-motion/data-saver static). v21: performance / realtime responsiveness (one insights fetch per ball instead of two, hidden-panel charts/leaderboard skipped with dirty-flag catch-up on tab open, rAF-coalesced chart renders, polling pauses in hidden tabs, data-saver light mode, debounced search; frontend only, API contract unchanged). v20: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -399,7 +399,7 @@ function switchSimulator(m) {
   $('feed').innerHTML = '<li class="muted">Waiting for the first ball…</li>';
   $('chat').innerHTML = '<li class="muted">No messages yet. Say hello!</li>';
   $('scoreboard').innerHTML = '<div class="skeleton sk-score" aria-hidden="true"></div><p class="muted">Loading live score…</p>';
-  renderHeroMeta(); renderBrowser();
+  renderHeroMeta(); renderBrowser(); renderScorebug(); // reset scorebug for the new match
   loadHistory(); refreshLeaderboard(); refreshPoll(); refreshSummary(); refreshInsights();
   api(`/api/matches/${currentMatchId}/chat`).then(({ messages }) => messages.forEach(addChat)).catch(() => {});
   connect();
@@ -449,6 +449,72 @@ function ballChip(b, isNew) {
   const spoken = b.wicket ? 'wicket' : b.extra === 'wide' ? 'wide' : b.extra === 'noball' ? 'no ball' : `${b.runs} run${b.runs === 1 ? '' : 's'}`;
   return `<span class="ball-chip ${cls}${isNew ? ' ball-new' : ''}" role="listitem" aria-label="Over ${b.over}.${b.ballInOver}: ${spoken}" title="Over ${b.over}.${b.ballInOver}">${label}</span>`;
 }
+/* ---------- v24 broadcast scorebug: this over + innings progress ----------
+   Both read only ballHistory / scoreboard state the client already has;
+   no extra fetch, no API change. Extras (wd/nb) are deliveries in the
+   over but never legal balls, exactly as the server counts them. */
+const isLegalBall = (b) => b.legal !== false && !b.extra;
+const FORMAT_MAX_OVERS = { T20: 20, ODI: 50, TEST: 90 };
+function inningsMaxOvers(legalBalls) {
+  const fmt = String(currentMatch?.format || '').toUpperCase();
+  if (FORMAT_MAX_OVERS[fmt]) return FORMAT_MAX_OVERS[fmt];
+  // Unknown format: infer the smallest cap the innings still fits in.
+  return legalBalls > 300 ? 90 : legalBalls > 120 ? 50 : 20;
+}
+function renderScorebug(ins) {
+  const balls = curInningsBalls();
+  const legalFromBalls = balls.filter(isLegalBall).length;
+  const sb = ins?.scoreboard || state;
+  // Scoreboard wins when history is still loading/truncated; ball count
+  // wins if the scoreboard lags a ball. Never mix innings.
+  const sbMatches = sb && (!balls.length || !sb.innings || sb.innings === balls[balls.length - 1].innings);
+  const legalBalls = sbMatches && Number.isFinite(sb.legalBalls)
+    ? Math.max(sb.legalBalls, legalFromBalls) : legalFromBalls;
+  const maxOvers = inningsMaxOvers(legalBalls);
+  const isTest = String(currentMatch?.format || '').toUpperCase() === 'TEST' || maxOvers === 90;
+  // --- innings progress, under the equation ---
+  const bar = $('innings-progress-bar'), fill = $('innings-progress-fill'), text = $('innings-progress-text');
+  if (bar && fill && text) {
+    const cappedLegal = Math.min(legalBalls, maxOvers * 6);
+    const overNow = Math.min(maxOvers, Math.floor(cappedLegal / 6) + (cappedLegal < maxOvers * 6 ? 1 : 0));
+    const ballsLeft = Math.max(0, maxOvers * 6 - cappedLegal);
+    const label = isTest
+      ? `Over ${overNow} of ${maxOvers} · ${maxOvers}-over innings cap`
+      : `Over ${overNow} of ${maxOvers} · ${ballsLeft} ball${ballsLeft === 1 ? '' : 's'} left in innings`;
+    text.textContent = label;
+    fill.style.width = `${maxOvers ? (cappedLegal / (maxOvers * 6)) * 100 : 0}%`;
+    bar.setAttribute('aria-valuemax', String(maxOvers * 6));
+    bar.setAttribute('aria-valuenow', String(cappedLegal));
+    bar.setAttribute('aria-valuetext', label);
+  }
+  // --- THIS OVER strip, under Last 10 ---
+  const strip = $('this-over'); if (!strip) return;
+  const empty = '<span class="lbl">THIS OVER</span><span class="this-over-empty">New over — first ball coming</span>';
+  if (!balls.length) { strip.innerHTML = empty; return; }
+  const latest = balls[balls.length - 1];
+  const overBalls = balls.filter((b) => b.over === latest.over);
+  const overLegal = overBalls.filter(isLegalBall).length;
+  const wickets = balls.filter((b) => b.wicket).length;
+  const inningsDone = wickets >= 10 || legalFromBalls >= maxOvers * 6;
+  // Between overs the broadcast bug resets; a finished innings keeps
+  // its final over on show instead of promising a ball that won't come.
+  if (overLegal >= 6 && !inningsDone) { strip.innerHTML = empty; return; }
+  const overRuns = overBalls.reduce((s, b) => s + (b.runs || 0), 0);
+  const bowler = [...overBalls].reverse().find((b) => b.bowler)?.bowler;
+  strip.innerHTML = `<span class="lbl">THIS OVER</span>`
+    + overBalls.map((b, i) => ballChip(b, i === overBalls.length - 1)).join('')
+    + `<span class="this-over-meta">${overRuns} run${overRuns === 1 ? '' : 's'}${bowler ? ` · ${esc(bowler)}` : ''}</span>`;
+}
+/* Dot-ball / boundary share of legal balls this innings (Analyst only).
+   Honest em dash until a legal ball exists — never a fabricated 0%. */
+function inningsBallPercents() {
+  const legal = curInningsBalls().filter(isLegalBall);
+  if (!legal.length) return { legal: 0, dots: 0, boundaries: 0, dotPct: '—', boundaryPct: '—' };
+  const dots = legal.filter((b) => b.runs === 0).length;
+  const boundaries = legal.filter((b) => b.runs === 4 || b.runs === 6).length;
+  const pct = (n) => `${((n / legal.length) * 100).toFixed(1)}%`;
+  return { legal: legal.length, dots, boundaries, dotPct: pct(dots), boundaryPct: pct(boundaries) };
+}
 let lastInsights = null;
 function renderInsights(ins, momentum) {
   lastInsights = ins;
@@ -468,6 +534,11 @@ function renderInsights(ins, momentum) {
     ['Top scorer', ins.topScorer ? ins.topScorer.name : '—', ins.topScorer ? `${ins.topScorer.runs} runs` : ''],
     ['Top bowler', ins.topBowler ? ins.topBowler.name : '—', ins.topBowler ? `${ins.topBowler.wickets} wkts` : 'no wickets yet'],
     ['Boundaries', ins.boundaries, 'fours + sixes'],
+    // v24 Analyst-only: shares of legal balls, computed client-side.
+    ...(() => { const p = inningsBallPercents(); return [
+      ['Dot-ball %', p.dotPct, p.legal ? `${p.dots} dots of ${p.legal} legal balls` : 'no legal balls yet'],
+      ['Boundary %', p.boundaryPct, p.legal ? `${p.boundaries} boundaries of ${p.legal} legal balls` : 'no legal balls yet'],
+    ]; })(),
   ];
   const statHtml = ([k, v, s]) =>
     `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`;
@@ -489,6 +560,7 @@ function renderInsights(ins, momentum) {
       eq.className = 'equation';
     }
   }
+  renderScorebug(ins); // v24: this-over strip + innings progress
   if (panelVisible('panel-analyst')) drawMomentum(momentum || []);
   else insightsDirty = true; // canvas redrawn on Analyst open
   if (panelVisible('panel-commentary') || panelVisible('panel-analyst')) renderModeBriefs();
@@ -788,7 +860,7 @@ async function loadHistory() {
       if (!ballHistory.some((x) => x.seq === b.seq)) ballHistory.push(b);
     });
     ballHistory.sort((a, b) => a.seq - b.seq);
-    scheduleViz();
+    scheduleViz(); renderScorebug();
   } catch { /* live balls will build the charts */ }
 }
 
@@ -814,6 +886,7 @@ function addBall(ball) {
     legalBalls: Number(ball.scoreAfter.overs.split('.')[0]) * 6 + Number(ball.scoreAfter.overs.split('.')[1]),
     currentOver: Number(ball.scoreAfter.overs.split('.')[0]),
     ballsInOver: Number(ball.scoreAfter.overs.split('.')[1]) });
+  renderScorebug(); // v24: update this-over/progress on the ball, not after insights
   if (!ball.replay) { animateStage(ball); animateTrajectory(ball); if (ball.runs === 6 || ball.wicket) confettiBurst(ball.wicket ? 'wicket' : 'six'); }
   if (ball.wicket && !ball.replay) notifyWicket(ball);
   if (!ball.replay && (ball.wicket || ball.runs >= 4)) announce(ball.commentary);
@@ -926,7 +999,7 @@ function connect() {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'hello') {
       if (msg.match) { currentMatch = msg.match; renderHeroMeta(); }
-      if (!updatesPaused) { renderScore(msg.scoreboard); refreshInsights(); refreshSummary(); }
+      if (!updatesPaused) { renderScore(msg.scoreboard); renderScorebug(); refreshInsights(); refreshSummary(); }
     }
     if (msg.type === 'ball') {
       if (updatesPaused) {

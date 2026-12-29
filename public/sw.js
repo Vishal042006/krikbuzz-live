@@ -7,8 +7,8 @@
  *   network-first, falling back to the last cached scorecard offline.
  * - Writes and WebSocket traffic are never cached.
  */
-const SHELL_CACHE = 'krikbuzz-shell-v23';
-const DATA_CACHE = 'krikbuzz-data-v23';
+const SHELL_CACHE = 'krikbuzz-shell-v24';
+const DATA_CACHE = 'krikbuzz-data-v24';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/manifest.json', '/icon.svg', '/icon-maskable.svg'];
 
 self.addEventListener('install', (event) => {

@@ -95,7 +95,12 @@
           <p class="muted">Loading live score…</p>
         </div>
         <p id="equation" class="equation" role="status">Match equation loads with the innings…</p>
+        <div id="innings-progress" class="innings-progress">
+          <p id="innings-progress-text" class="innings-progress-text">Over 1 of 20 · 120 balls left in innings</p>
+          <div id="innings-progress-bar" class="innings-progress-bar" role="progressbar" aria-label="Innings progress" aria-valuemin="0" aria-valuemax="120" aria-valuenow="0" aria-valuetext="Over 1 of 20 · 120 balls left in innings"><div id="innings-progress-fill"></div></div>
+        </div>
         <div id="last10" class="last10" role="list" aria-label="Last 10 balls"></div>
+        <div id="this-over" class="this-over" role="list" aria-label="This over"><span class="lbl">THIS OVER</span><span class="this-over-empty">New over — first ball coming</span></div>
         <div class="winprob" aria-label="Win probability">
           <div class="winprob-labels"><span id="wp-a">Batting —</span><span id="wp-basis" class="muted small"></span><span id="wp-b">Bowling —</span></div>
           <div class="winprob-bar" role="img" aria-label="Win probability bar"><div id="wp-fill"></div><i class="wp-shine"></i></div>

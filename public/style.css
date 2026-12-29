@@ -997,3 +997,35 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus
 @media(prefers-reduced-motion:reduce){
   .ground-outcome.pop,.ground-batter.swing{animation:none!important}
 }
+
+/* v24 — broadcast scorebug readability: THIS OVER strip + innings
+   progress in the hero (navy in both themes, so hero-scoped vars keep
+   contrast either way). Phone-first: chips wrap, meta drops below. */
+.innings-progress{margin-top:14px}
+.innings-progress-text{margin:0 0 6px;color:var(--muted);font-size:.84rem;font-weight:750;
+  font-variant-numeric:tabular-nums}
+.innings-progress-bar{height:8px;border-radius:999px;overflow:hidden;
+  background:rgba(255,255,255,.14);border:1px solid var(--line)}
+#innings-progress-fill{height:100%;width:0;border-radius:999px;background:var(--emerald);
+  transition:width .6s var(--ease)}
+.this-over{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:52px;
+  margin-top:10px;padding:8px 10px;border-radius:var(--r-sm);
+  background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.this-over .lbl{color:var(--faint);font-size:.72rem;font-weight:850;letter-spacing:.12em;margin-right:2px}
+.this-over .ball-chip{min-width:32px;height:32px;font-size:.82rem}
+.this-over-empty{color:var(--muted);font-size:.88rem;font-weight:650}
+.this-over-meta{margin-left:auto;color:var(--muted);font-size:.86rem;font-weight:750;
+  font-variant-numeric:tabular-nums;text-align:right}
+@media(max-width:560px){
+  .this-over{gap:5px;padding:8px}
+  .this-over .ball-chip{min-width:30px;height:30px}
+  .this-over-meta{flex-basis:100%;margin-left:0;text-align:left}
+  .innings-progress-text{font-size:.8rem}
+}
+@media(forced-colors:active){
+  .innings-progress-bar,.this-over{border:1px solid CanvasText}
+  #innings-progress-fill{background:Highlight}
+}
+@media(prefers-reduced-motion:reduce){
+  #innings-progress-fill{transition:none!important}
+}
