@@ -69,5 +69,5 @@ test('v13 essentials-first: Analyst + Commentator modes hold the detail', () => 
   assert.match(js, /openSimulatorForReal/);
   assert.match(js, /Open real scorecard/);
   assert.match(js, /cards\.slice\(0, 3\)/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22|23|24)/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22|23|24|25)/);
 });

@@ -1,5 +1,9 @@
 'use strict';
-/* Krikbuzz Live v24 client: broadcast scorebug readability (THIS OVER strip with extras, over runs and bowler under Last 10; innings progress bar under the equation, format-aware T20 20 / ODI 50 / Test 90 cap; dot-ball % and boundary % in Analyst detailed stats only, Viewer essentials unchanged; frontend only, API contract unchanged). v23 client: realtime resilience (exponential-backoff+jitter reconnect, instant reconnect when the network returns; server heartbeat + slow-client backpressure + crash-proof coalesced store saves). v22: prominent live-ground pixel simulator in the hero (full animated ground for every viewer by default — delivery, shot trail to the named zone, wicket stumps, replay; phone-first, reduced-motion/data-saver static). v21: performance / realtime responsiveness (one insights fetch per ball instead of two, hidden-panel charts/leaderboard skipped with dirty-flag catch-up on tab open, rAF-coalesced chart renders, polling pauses in hidden tabs, data-saver light mode, debounced search; frontend only, API contract unchanged). v20: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
+/* Krikbuzz Live v25 client: at-the-crease glanceability (partnership
+   with stand run rate beside the batters, compact fall-of-wickets line
+   in Viewer, milestone proximity on striker/top-scorer cards, bowler
+   economy, stable tabular player cards; client-side only, deliberately
+   not a live region, API contract unchanged). v24 client: broadcast scorebug readability (THIS OVER strip with extras, over runs and bowler under Last 10; innings progress bar under the equation, format-aware T20 20 / ODI 50 / Test 90 cap; dot-ball % and boundary % in Analyst detailed stats only, Viewer essentials unchanged; frontend only, API contract unchanged). v23 client: realtime resilience (exponential-backoff+jitter reconnect, instant reconnect when the network returns; server heartbeat + slow-client backpressure + crash-proof coalesced store saves). v22: prominent live-ground pixel simulator in the hero (full animated ground for every viewer by default — delivery, shot trail to the named zone, wicket stumps, replay; phone-first, reduced-motion/data-saver static). v21: performance / realtime responsiveness (one insights fetch per ball instead of two, hidden-panel charts/leaderboard skipped with dirty-flag catch-up on tab open, rAF-coalesced chart renders, polling pauses in hidden tabs, data-saver light mode, debounced search; frontend only, API contract unchanged). v20: accessible live updates (pause/resume with queued catch-up, persisted announcement toggle per WCAG SCR14, forced-colors + focus CSS). v19: phone-first, login-role modes (Viewer default, Commentator/Analyst by login choice, rest under More), corrected ground mapping shared by field + wagon. v18: realtime freshness, keyboard-complete tabs, '/' match search. v17: perfect cricket field (technical markings, named positions, commentator field view). v16: pixel game theme (small pixel characters, pixel stage, Viewer/Commentator/Analyst modes). v15: gamified predictions (XP, levels, streaks, badges, confetti, animated leaderboard, ball animations). v14: premium perfect UI (navy hero, glass chrome, reveal motion). v13: essentials-first Live, Analyst + Commentator modes, simulated companion for every real match. v12: polished animated match cards, skeleton loading, score-flash updates. match browser (all formats, real + simulator), cinematic UI, wagon wheel/Manhattan/worm, pitch trajectory,
    confetti, count-up score, bottom nav + swipe, win-probability + momentum,
    PWA offline scorecard, wicket notifications, voice Ask. No dependencies. */
 const $ = (id) => document.getElementById(id);
@@ -787,18 +791,58 @@ function formDots(form) {
   return `<div class="form-dots">${form.slice(-6).map((b) =>
     `<i class="${b.wicket ? 'w' : b.runs === 6 ? 's' : b.runs === 4 ? 'f' : ''}">${b.wicket ? 'W' : b.runs}</i>`).join('')}</div>`;
 }
+/* ---------- v25 at-the-crease glanceability ----------
+   Live-score UX research: partnership belongs beside the batters, fall
+   of wickets stays compact near the top, and numbers sit in stable
+   tabular columns so a refresh never shoves the layout. Everything is
+   computed from ballHistory already on the client — no extra fetch,
+   API contract unchanged. Deliberately NOT a live region: this updates
+   every ball and must not talk over the fan; announcements stay on the
+   v20 announcer. */
+function milestoneNote(runs) {
+  if (runs >= 100) return 'Hundred up';
+  if (runs >= 50) return `Fifty up · ${100 - runs} away from a hundred`;
+  return `${50 - runs} away from a fifty`;
+}
+function creaseContext(balls) {
+  let total = 0; const fow = [];
+  for (const b of balls) {
+    total += b.runs || 0;
+    // scoreAfter keeps wicket number + team total exact even when the
+    // client history window starts mid-innings (long Test innings).
+    if (b.wicket) fow.push(`${b.scoreAfter?.wickets || fow.length + 1}-${b.scoreAfter?.runs ?? total} (${b.batter}, ${b.over}.${b.ballInOver} ov)`);
+  }
+  // Current stand: runs/legal balls since the last wicket, as the
+  // server's insights partnership counts it.
+  const stand = { runs: 0, balls: 0 };
+  for (let i = balls.length - 1; i >= 0; i--) {
+    if (balls[i].wicket) break;
+    stand.runs += balls[i].runs || 0;
+    if (isLegalBall(balls[i])) stand.balls += 1;
+  }
+  const standRate = stand.balls ? (stand.runs / (stand.balls / 6)).toFixed(2) : '—';
+  const standLabel = stand.runs >= 100 ? ' · hundred stand' : stand.runs >= 50 ? ' · fifty stand' : '';
+  return { fow, stand, standRate, standLabel };
+}
 function renderPlayers() {
   const el = $('players'); if (!el) return;
   const { topBat, curBat, curBowl } = playerCards();
   if (!curBat) { el.innerHTML = '<p class="muted">Player cards load with the innings…</p>'; return; }
   const sr = curBat.balls ? Math.round(curBat.runs / curBat.balls * 100) : 0;
+  const econ = curBowl.balls ? (curBowl.runs / (curBowl.balls / 6)).toFixed(2) : '—';
   el.innerHTML = `
     <div class="player"><svg class="px px-avatar" aria-hidden="true"><use href="#px-batter"/></svg><div class="role">On strike</div><div class="name">${esc(curBat.name)}</div>
-      <div class="fig">${curBat.runs}<small> (${curBat.balls}) · SR ${sr}</small></div>${formDots(curBat.form)}</div>
+      <div class="fig">${curBat.runs}<small> (${curBat.balls}) · SR ${sr}</small></div><div class="milestone">${milestoneNote(curBat.runs)}</div>${formDots(curBat.form)}</div>
     <div class="player"><svg class="px px-avatar" aria-hidden="true"><use href="#px-bowler"/></svg><div class="role">Bowling now</div><div class="name">${esc(curBowl.name)}</div>
-      <div class="fig">${curBowl.wickets}<small>/${curBowl.runs} · ${Math.floor(curBowl.balls / 6)}.${curBowl.balls % 6} ov</small></div>${formDots(curBowl.form)}</div>
+      <div class="fig">${curBowl.wickets}<small>/${curBowl.runs} · ${Math.floor(curBowl.balls / 6)}.${curBowl.balls % 6} ov · Econ ${econ}</small></div><div class="milestone">${curBowl.wickets >= 5 ? 'Five-for up' : `${5 - curBowl.wickets} away from a five-for`}</div>${formDots(curBowl.form)}</div>
     <div class="player"><svg class="px px-avatar" aria-hidden="true"><use href="#px-trophy"/></svg><div class="role">Top scorer</div><div class="name">${esc(topBat.name)}</div>
-      <div class="fig">${topBat.runs}<small> (${topBat.balls})</small></div>${formDots(topBat.form)}</div>`;
+      <div class="fig">${topBat.runs}<small> (${topBat.balls})</small></div><div class="milestone">${milestoneNote(topBat.runs)}</div>${formDots(topBat.form)}</div>`;
+  const ctxEl = $('crease-context');
+  if (ctxEl) {
+    const { fow, stand, standRate, standLabel } = creaseContext(curInningsBalls());
+    ctxEl.innerHTML = `<p class="crease-stand"><b>Partnership ${stand.runs}</b> (${stand.balls} balls · ${standRate} an over${standLabel})</p>`
+      + `<p class="crease-fow"><span>Fall of wickets</span>${fow.length ? esc(fow.join(' · ')) : 'No wickets yet this innings.'}</p>`;
+  }
 }
 function renderTimeline() {
   const el = $('timeline'); if (!el) return;

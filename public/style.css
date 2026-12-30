@@ -1029,3 +1029,28 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus
 @media(prefers-reduced-motion:reduce){
   #innings-progress-fill{transition:none!important}
 }
+
+/* v25 — at-the-crease glanceability: partnership + fall of wickets
+   beside the batters, milestone line on player cards, and stable
+   tabular/ellipsis layout so a ball-by-ball refresh never shifts
+   the cards on a phone. */
+.crease-context{margin-top:12px;padding:12px 14px;min-height:64px;
+  border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel)}
+.crease-context p{margin:0}
+.crease-stand{font-variant-numeric:tabular-nums}
+.crease-fow{margin-top:4px;color:var(--muted);font-size:.86rem;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.crease-fow span{color:var(--faint);font-size:.68rem;font-weight:850;
+  letter-spacing:.11em;text-transform:uppercase;margin-right:6px}
+.player .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player .fig{font-variant-numeric:tabular-nums;min-height:1.1em}
+.player .milestone{color:var(--muted);font-size:.84rem;font-weight:700;
+  margin-top:2px;min-height:1.2em;font-variant-numeric:tabular-nums}
+.form-dots{min-height:24px}
+@media(max-width:560px){
+  .crease-context{padding:10px 12px}
+  .crease-fow{font-size:.82rem}
+}
+@media(forced-colors:active){
+  .crease-context{border:1px solid CanvasText}
+}

@@ -42,5 +42,5 @@ test('v15 UI: game card, reward toast, animated leaderboard, ball animations', (
     '.reward-toast.show', '.lb-row', '@keyframes lbUp', '@keyframes ptsGain',
     '@keyframes ballNew', '@keyframes streakPulse', '.bucket-locked'])
     assert.ok(css.includes(sel), sel);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22|23|24)/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22|23|24|25)/);
 });
