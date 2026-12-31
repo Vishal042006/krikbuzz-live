@@ -1,5 +1,10 @@
 'use strict';
-/* Krikbuzz Live v25 client: at-the-crease glanceability (partnership
+/* Krikbuzz Live v26 client: Analyst chart clarity (Manhattan wicket
+   dots above the bar, average-over reference line, gridlines, thinned
+   labels for ODI/Test; worm for every innings incl. Test 3–4 with
+   dynamic legend, wicket dots, labelled endpoints; text summaries
+   under wagon/Manhattan/worm, not live regions; API unchanged).
+   v25 client: at-the-crease glanceability (partnership
    with stand run rate beside the batters, compact fall-of-wickets line
    in Viewer, milestone proximity on striker/top-scorer cards, bowler
    economy, stable tabular player cards; client-side only, deliberately
@@ -721,6 +726,8 @@ function renderWagon() {
           <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${b.runs >= 4 ? 4 : 2.6}" fill="${col}"/>`;
   }
   svg.innerHTML = g;
+  const wsum = $('wagon-summary');
+  if (wsum) wsum.textContent = wagonSummary(curInningsBalls());
 }
 function oversOf(balls) {
   const map = new Map();
@@ -730,21 +737,90 @@ function oversOf(balls) {
   }
   return [...map.values()].sort((a, b) => a.over - b.over);
 }
+/* ---------- v26 Analyst chart clarity ----------
+   Broadcast charts are read at a glance: Manhattan wicket dots sit
+   ABOVE the bar (they used to hide under the axis, on top of the over
+   number), a dashed average-over line gives every bar a reference,
+   over labels thin out for ODI/Test so a phone never shows 50 numbers
+   colliding, and the worm draws every innings — Test innings 3 and 4
+   included — with wicket dots and labelled endpoints. Each chart also
+   gets a plain-text summary (best over, same-stage worm comparison,
+   boundary share) for glanceability and screen readers. Summaries are
+   deliberately NOT live regions: they change every ball. All computed
+   from ballHistory already on the client; API contract unchanged. */
+function manhattanSummary(overs) {
+  if (!overs.length) return 'Manhattan appears once the first over is bowled.';
+  const total = overs.reduce((a, o) => a + o.runs, 0);
+  const wkts = overs.reduce((a, o) => a + o.wickets, 0);
+  const best = overs.reduce((a, o) => (o.runs > a.runs ? o : a), overs[0]);
+  return `Best over ${best.runs} (over ${best.over + 1}) · average ${(total / overs.length).toFixed(1)} a over`
+    + ` · ${wkts} wicket${wkts === 1 ? '' : 's'} marked above the bars`
+    + ` · ${total} runs from ${overs.length} over${overs.length === 1 ? '' : 's'} started.`;
+}
+function wormSummary(series) {
+  const live = series.filter((s) => s.points.length);
+  if (!live.length) return 'Worm appears once the first over is bowled.';
+  const cur = live[live.length - 1], last = cur.points[cur.points.length - 1];
+  let text = `Innings ${cur.innings}: ${last.cum} after over ${last.over + 1}.`;
+  const prev = live[live.length - 2];
+  if (prev) {
+    const same = [...prev.points].reverse().find((pt) => pt.over <= last.over);
+    if (same) {
+      const diff = last.cum - same.cum;
+      text += diff === 0
+        ? ` Level with innings ${prev.innings} at the same stage (${same.cum}).`
+        : ` ${Math.abs(diff)} ${diff > 0 ? 'ahead of' : 'behind'} innings ${prev.innings} at the same stage (${same.cum}).`;
+    }
+  }
+  return text;
+}
+function wagonSummary(balls) {
+  if (!balls.length) return 'Wagon wheel fills in as shots are played.';
+  const fours = balls.filter((b) => b.runs === 4 && !b.extra).length;
+  const sixes = balls.filter((b) => b.runs === 6 && !b.extra).length;
+  const total = balls.reduce((a, b) => a + b.runs, 0);
+  const boundaryRuns = fours * 4 + sixes * 6;
+  const share = total ? Math.round((boundaryRuns / total) * 100) : 0;
+  return `${fours} four${fours === 1 ? '' : 's'} and ${sixes} six${sixes === 1 ? '' : 'es'}`
+    + ` · ${boundaryRuns} of ${total} runs (${share}%) in boundaries this innings.`;
+}
+const WORM_COLOURS = ['#e8c15a', '#10d9a3', '#38bdf8', '#fb4d6d'];
 function renderManhattan() {
   const svg = $('manhattan'); if (!svg) return;
   const overs = oversOf(curInningsBalls());
+  const sum = $('manhattan-summary');
+  if (sum) sum.textContent = manhattanSummary(overs);
   const W = 340, H = 200, base = H - 26, max = Math.max(12, ...overs.map((o) => o.runs));
-  const bw = Math.min(26, (W - 30) / Math.max(overs.length, 1) - 4);
-  let g = `<line x1="8" y1="${base}" x2="${W - 8}" y2="${base}" stroke="rgba(255,248,225,.35)"/>`;
+  const bw = Math.max(2, Math.min(26, (W - 30) / Math.max(overs.length, 1) - 4));
+  const y = (v) => base - (v / max) * (base - 36); // headroom for label + wicket dot
+  let g = '';
+  const step = max > 24 ? 10 : 6; // gridlines a fan can judge a bar against
+  for (let v = step; v <= max; v += step) {
+    g += `<line x1="8" y1="${y(v)}" x2="${W - 8}" y2="${y(v)}" stroke="rgba(255,248,225,.14)"/>
+      <text x="${W - 10}" y="${y(v) - 3}" text-anchor="end" fill="rgba(255,248,225,.45)" font-size="8">${v}</text>`;
+  }
+  g += `<line x1="8" y1="${base}" x2="${W - 8}" y2="${base}" stroke="rgba(255,248,225,.35)"/>`;
+  if (overs.length) { // dashed average-over reference line
+    const avg = overs.reduce((a, o) => a + o.runs, 0) / overs.length;
+    g += `<line x1="8" y1="${y(avg)}" x2="${W - 8}" y2="${y(avg)}" stroke="rgba(255,248,225,.65)" stroke-dasharray="5 4"/>
+      <text x="10" y="${y(avg) - 4}" fill="rgba(255,248,225,.75)" font-size="8.5" font-weight="700">avg ${avg.toFixed(1)}</text>`;
+  }
+  const labelStep = overs.length > 40 ? 10 : overs.length > 20 ? 5 : 1;
   overs.forEach((o, i) => {
-    const h = (o.runs / max) * (base - 24);
+    const h = base - y(o.runs);
     const x = 14 + i * ((W - 28) / Math.max(overs.length, 1));
     const hot = o.runs >= 12;
     g += `<rect x="${x}" y="${base - h}" width="${bw}" height="${h}" rx="4"
-      fill="${hot ? 'url(#mgold)' : 'rgba(16,217,163,.75)'}"/>
-      <text x="${x + bw / 2}" y="${base - h - 5}" text-anchor="middle" fill="#e8c15a" font-size="10" font-weight="800">${o.runs}</text>
-      <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" fill="rgba(255,248,225,.6)" font-size="9">${o.over + 1}</text>
-      ${o.wickets ? `<circle cx="${x + bw / 2}" cy="${base + 12}" r="3.5" fill="#fb4d6d"/>` : ''}`;
+      fill="${hot ? 'url(#mgold)' : 'rgba(16,217,163,.75)'}"><title>Over ${o.over + 1}: ${o.runs} runs${o.wickets ? `, ${o.wickets} wicket${o.wickets === 1 ? '' : 's'}` : ''}</title></rect>`;
+    if (bw >= 12 || hot) {
+      g += `<text x="${x + bw / 2}" y="${base - h - 5}" text-anchor="middle" fill="#e8c15a" font-size="10" font-weight="800">${o.runs}</text>`;
+    }
+    if ((o.over + 1) % labelStep === 0 || i === 0) {
+      g += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" fill="rgba(255,248,225,.6)" font-size="9">${o.over + 1}</text>`;
+    }
+    if (o.wickets) { // dot above the bar, clear of the axis and over number
+      g += `<circle cx="${x + bw / 2}" cy="${base - h - (bw >= 12 || hot ? 19 : 9)}" r="3.5" fill="#fb4d6d" stroke="rgba(0,0,0,.35)"/>`;
+    }
   });
   svg.innerHTML = `<defs><linearGradient id="mgold" x1="0" y1="1" x2="0" y2="0">
     <stop offset="0" stop-color="#b8860b"/><stop offset="1" stop-color="#ffe9a8"/></linearGradient></defs>` + g;
@@ -752,21 +828,36 @@ function renderManhattan() {
 function renderWorm() {
   const svg = $('worm'); if (!svg) return;
   const W = 340, H = 150, base = H - 22;
-  const series = [1, 2].map((inn) => {
+  // Every innings present in history — a Test's 3rd/4th innings too.
+  const innings = [...new Set(ballHistory.map((b) => b.innings))].sort((a, b) => a - b);
+  const series = innings.map((inn) => {
     let cum = 0;
-    return oversOf(ballHistory.filter((b) => b.innings === inn)).map((o) => ({ over: o.over, cum: cum += o.runs }));
-  }).filter((s) => s.length);
-  const max = Math.max(60, ...series.flatMap((s) => s.map((p) => p.cum)));
+    return { innings: inn, points: oversOf(ballHistory.filter((b) => b.innings === inn))
+      .map((o) => ({ over: o.over, cum: cum += o.runs, wickets: o.wickets })) };
+  }).filter((s2) => s2.points.length);
+  const sum = $('worm-summary');
+  if (sum) sum.textContent = wormSummary(series);
+  const legend = $('worm-legend');
+  if (legend) {
+    legend.innerHTML = (series.length ? series : [{ innings: 1 }, { innings: 2 }])
+      .map((s2) => `<i class="line" style="background:${WORM_COLOURS[(s2.innings - 1) % 4]}"></i>Innings ${s2.innings}`).join(' ');
+  }
+  const max = Math.max(60, ...series.flatMap((s2) => s2.points.map((p) => p.cum)));
   const maxOv = ({ T20: 19, ODI: 49, TEST: 89 })[String(currentMatch?.format || 'T20').toUpperCase()] || 19;
-  const x = (ov) => 14 + (ov / maxOv) * (W - 28);
+  const x = (ov) => 14 + (ov / maxOv) * (W - 44); // room for endpoint labels
   const y = (v) => base - (v / max) * (base - 16);
   let g = `<line x1="8" y1="${base}" x2="${W - 8}" y2="${base}" stroke="rgba(255,248,225,.35)"/>
     <text x="${W - 10}" y="14" text-anchor="end" fill="rgba(255,248,225,.6)" font-size="9">${max} runs</text>`;
-  series.forEach((s, si) => {
-    const col = si === 0 ? '#e8c15a' : '#10d9a3';
-    const pts = s.map((p) => `${x(p.over)},${y(p.cum)}`).join(' ');
-    g += `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-      <circle cx="${x(s[s.length - 1].over)}" cy="${y(s[s.length - 1].cum)}" r="4.5" fill="${col}"/>`;
+  series.forEach((s2) => {
+    const col = WORM_COLOURS[(s2.innings - 1) % 4];
+    const pts = s2.points.map((p) => `${x(p.over)},${y(p.cum)}`).join(' ');
+    g += `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    for (const p of s2.points) {
+      if (p.wickets) g += `<circle cx="${x(p.over)}" cy="${y(p.cum)}" r="3" fill="#fb4d6d" stroke="rgba(0,0,0,.35)"><title>Innings ${s2.innings}, over ${p.over + 1}: wicket at ${p.cum}</title></circle>`;
+    }
+    const last = s2.points[s2.points.length - 1];
+    g += `<circle cx="${x(last.over)}" cy="${y(last.cum)}" r="4.5" fill="${col}"/>
+      <text x="${x(last.over) + 8}" y="${y(last.cum) + 3}" fill="${col}" font-size="9.5" font-weight="800">${last.cum}</text>`;
   });
   svg.innerHTML = g;
 }

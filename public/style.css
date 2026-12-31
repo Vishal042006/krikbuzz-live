@@ -1054,3 +1054,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus
 @media(forced-colors:active){
   .crease-context{border:1px solid CanvasText}
 }
+
+/* v26 — Analyst chart clarity: plain-text chart summaries under
+   wagon/Manhattan/worm, stable height so a ball refresh never shifts
+   the cards, tabular numbers for glanceability on a phone. */
+.chart-summary{margin:8px 0 0;min-height:1.35em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:560px){
+  .chart-summary{font-size:.82rem}
+}

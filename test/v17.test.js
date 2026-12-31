@@ -65,5 +65,5 @@ test('v17 commentator field view: markings, labels, toggles, easy access', () =>
   assert.match(js, /LEG SIDE/);
   const css = pub('style.css');
   assert.match(css, /v17 — perfect cricket field/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22|23|24|25)/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22|23|24|25|26)/);
 });

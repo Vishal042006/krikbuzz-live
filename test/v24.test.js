@@ -54,8 +54,8 @@ test('v24 dot/boundary % Analyst-only, Viewer essentials stay 3 cards', () => {
 });
 
 test('v24 version + sw bump, contract exact, shell carries new ids', async () => {
-  assert.match(require('../package.json').version, /^2[45]\.0\.0$/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v(24|25)/);
+  assert.match(require('../package.json').version, /^2[456]\.0\.0$/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(24|25|26)/);
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
   assert.match(readme, /v24 broadcast scorebug readability/);
   const { createApp } = require('../src/app');
