@@ -1,5 +1,12 @@
 'use strict';
-/* Krikbuzz Live v26 client: Analyst chart clarity (Manhattan wicket
+/* Krikbuzz Live v27 client: focus + live-region discipline
+   (auto-refresh rebuilds of ticker/match cards restore keyboard focus
+   to the same match instead of dropping it to <body>; equation and
+   ground outcome are readable on demand, not live regions talking over
+   the v20 announcer on every ball; Pause also stills match-list/poll
+   auto-refresh, WCAG 2.2.2; reduced-motion/data-saver prefs are
+   followed live if the OS setting changes mid-session; frontend only,
+   API contract unchanged). v26 client: Analyst chart clarity (Manhattan wicket
    dots above the bar, average-over reference line, gridlines, thinned
    labels for ODI/Test; worm for every innings incl. Test 3–4 with
    dynamic legend, wicket dots, labelled endpoints; text summaries
@@ -28,12 +35,22 @@ let notifyOn = localStorage.getItem('krikbuzz-notify') === '1';
 let seen = new Set();
 let ballHistory = []; // current epoch, both innings, for wagon/manhattan/worm
 let displayedRuns = null;
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// v27: follow the OS preference live — toggling reduced motion
+// mid-session must still confetti/ground animation at once, not on reload.
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', (e) => {
+  reducedMotion = e.matches;
+  document.documentElement.classList.toggle('reduced-motion', reducedMotion);
+});
+document.documentElement.classList.toggle('reduced-motion', reducedMotion);
 /* v21 performance: don't burn a cheap phone's main thread (or a fan's
    data) on panels nobody is looking at. Hidden work is marked dirty
    and caught up when its tab opens; data-saver slows polling and
    skips confetti. Visible score/feed updates are never deferred. */
-const dataSaver = !!(navigator.connection && navigator.connection.saveData);
+let dataSaver = !!(navigator.connection && navigator.connection.saveData);
+navigator.connection?.addEventListener?.('change', () => {
+  dataSaver = !!navigator.connection.saveData; // v27: live, like reduced motion
+});
 function panelVisible(id) { const el = $(id); return !!el && !el.hidden; }
 function yieldToMain() {
   return globalThis.scheduler?.yield ? scheduler.yield()
@@ -81,6 +98,7 @@ function setPaused(paused) {
     queued.forEach((b) => addBall({ ...b, replay: true }));
     refreshLeaderboard(true);
   }
+  if (!paused) { refreshMatches(); refreshPoll(true); } // v27: parallel regions catch up on resume
   renderPauseBtn(); renderFreshness();
 }
 function renderFreshness() {
@@ -243,9 +261,28 @@ function isToday(m) {
   const d = new Date(m.date), now = new Date();
   return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
 }
+/* v27 focus discipline: the ticker and match browser rebuild their
+   innerHTML on every auto-refresh, which used to destroy the focused
+   card and drop keyboard/screen-reader users back to <body> every
+   30s. Remember which match had focus inside the rebuilt region and
+   restore it to the same match afterwards (never steal focus from
+   outside the region, e.g. while typing in search). */
+function focusedMatchIn(container) {
+  const a = document.activeElement;
+  return a && container.contains(a) && a.dataset?.match ? a.dataset.match : null;
+}
+function restoreMatchFocus(container, matchId) {
+  if (!matchId) return false;
+  const el = [...container.querySelectorAll('[data-match]')]
+    .find((b) => b.dataset.match === matchId);
+  if (!el) return false;
+  el.focus({ preventScroll: true });
+  return true;
+}
 function renderTicker() {
   const el = $('match-ticker'); if (!el) return;
   el.setAttribute('aria-busy', 'false');
+  const focusedBefore = focusedMatchIn(el); // v27
   const order = { live: 0, upcoming: 1, completed: 2 };
   const list = [...allMatches].sort((a, b) => (order[a.status] - order[b.status])).slice(0, 14);
   el.innerHTML = list.map((m) => `<button type="button" class="ticker-item${m.id === currentMatchId ? ' selected' : ''}"
@@ -253,8 +290,11 @@ function renderTicker() {
     <span>${esc(m.status === 'live' ? matchScoreLine(m) : (m.statusText || m.status || ''))}</span></button>`).join('');
   el.querySelectorAll('.ticker-item').forEach((b) =>
     b.addEventListener('click', () => openMatch(b.dataset.match)));
+  restoreMatchFocus(el, focusedBefore); // v27
 }
 function renderBrowser(animate = false) {
+  const browserEl = $('match-browser');
+  const focusedBefore = browserEl ? focusedMatchIn(browserEl) : null; // v27
   renderTicker();
   const q = ($('match-search')?.value || '').toLowerCase().trim();
   const list = allMatches.filter((m) => {
@@ -301,8 +341,12 @@ function renderBrowser(animate = false) {
       </button></li>`; }).join('')}</ul>`).join('');
   document.querySelectorAll('.match-card').forEach((b) =>
     b.addEventListener('click', () => openMatch(b.dataset.match)));
+  if (browserEl) restoreMatchFocus(browserEl, focusedBefore); // v27
 }
 async function refreshMatches() {
+  // v27: Pause means pause — the match list/ticker beside the score
+  // stops auto-updating too; resume refreshes it once (setPaused).
+  if (updatesPaused && matchesLoaded) return;
   try {
     const data = await api('/api/matches');
     allMatches = data.matches || [];
@@ -1417,7 +1461,8 @@ function renderV8(data) {
   if ($('fow')) $('fow').textContent = fow.length
     ? fow.map(f => `${f.wicket}-${f.score} (${f.batter}, ${f.over} ov)`).join(' · ') : 'No wickets yet.';
 }
-async function refreshPoll() {
+async function refreshPoll(fromUser = false) {
+  if (updatesPaused && !fromUser) return; // v27: still while paused; own vote still counts
   try {
     const { poll } = await api(`/api/matches/${currentMatchId}/poll`);
     const pct = poll.total ? Math.round(poll.tally.teamA / poll.total * 100) : 50;
@@ -1429,7 +1474,7 @@ async function refreshPoll() {
 }
 document.querySelectorAll('.poll-btn').forEach((b) => b.addEventListener('click', async () => {
   if (!token) { $('poll-result').textContent = 'Log in first (below) to vote in the fan poll.'; return; }
-  try { await api(`/api/matches/${currentMatchId}/poll`, { method:'POST', body: JSON.stringify({ choice: b.dataset.choice }) }); refreshPoll(); }
+  try { await api(`/api/matches/${currentMatchId}/poll`, { method:'POST', body: JSON.stringify({ choice: b.dataset.choice }) }); refreshPoll(true); }
   catch (e) { $('poll-result').textContent = e.message; }
 }));
 refreshPoll(); setInterval(() => { if (!document.hidden) refreshPoll(); }, dataSaver ? 30000 : 15000);

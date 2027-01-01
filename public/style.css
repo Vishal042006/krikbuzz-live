@@ -1062,3 +1062,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus
 @media(max-width:560px){
   .chart-summary{font-size:.82rem}
 }
+
+/* v27 — focus + live-region discipline: JS mirrors the OS reduced-
+   motion setting onto <html> live, so toggling it mid-session stills
+   animation immediately even where the media query was already read. */
+html.reduced-motion *,html.reduced-motion *::before,html.reduced-motion *::after{
+  animation:none!important;transition:none!important}
+html.reduced-motion{scroll-behavior:auto}

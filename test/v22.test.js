@@ -40,7 +40,7 @@ test('v22 phone-first ground CSS + sw bump', () => {
   assert.match(css, /#ground-sim-svg\{display:block;width:100%/);
   assert.match(css, /\.ground-actions button\{flex:1;min-height:48px/);
   assert.match(css, /@media\(max-width:560px\)\{[^}]*\.ground-sim\{margin-left:-4px/s);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v(22|23|24|25|26)/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(22|23|24|25|26|27)/);
 });
 
 test('v22 contract exact: health + shell carries the ground', async () => {

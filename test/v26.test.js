@@ -91,11 +91,11 @@ test('v26 shell: summaries in Analyst, not live regions, ground intact', () => {
 });
 
 test('v26 version + sw bump, contract exact, shell carries new ids', async () => {
-  assert.equal(require('../package.json').version, '26.0.0');
-  assert.match(pub('sw.js'), /krikbuzz-shell-v26/);
-  assert.match(pub('sw.js'), /krikbuzz-data-v26/);
+  assert.match(require('../package.json').version, /^2[67]\.0\.0$/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(26|27)/);
+  assert.match(pub('sw.js'), /krikbuzz-data-v(26|27)/);
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
-  assert.match(readme, /Version 26\.0\.0 — v26 Analyst chart clarity/);
+  assert.match(readme, /v26 Analyst chart clarity/);
   const { createApp } = require('../src/app');
   const ctx = createApp({ dataFile: null, heartbeatMs: 0 });
   await new Promise((r) => ctx.server.listen(0, r));
