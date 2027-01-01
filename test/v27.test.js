@@ -84,3 +84,16 @@ test('v27 version + sw bump, contract exact, shell served', async () => {
     assert.doesNotMatch(shell, /id="equation"[^>]*role="status"/);
   } finally { ctx.stop(); ctx.server.close(); }
 });
+
+test('v27 ball chip: no "Over undefined" when over fields absent (last10)', () => {
+  const js = pub('app.js');
+  const start = js.indexOf('function ballChip');
+  const end = js.indexOf('/* ---------- v24 broadcast scorebug');
+  assert.ok(start > 0 && end > start);
+  const ballChip = new Function(js.slice(start, end) + '\nreturn ballChip;')();
+  const last10Chip = ballChip({ runs: 4, wicket: false, extra: null }, false);
+  assert.doesNotMatch(last10Chip, /undefined/);
+  assert.match(last10Chip, /aria-label="4 runs"/);
+  const fullChip = ballChip({ runs: 0, wicket: true, over: 2, ballInOver: 3 }, true);
+  assert.match(fullChip, /aria-label="Over 2\.3: wicket"/);
+});

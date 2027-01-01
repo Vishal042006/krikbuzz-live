@@ -500,7 +500,11 @@ function ballChip(b, isNew) {
   const cls = b.wicket ? 'wicket' : b.runs === 6 ? 'six' : b.runs === 4 ? 'four' : b.runs === 0 && !b.extra ? 'dot' : '';
   const label = b.wicket ? 'W' : b.extra === 'wide' ? 'wd' : b.extra === 'noball' ? 'nb' : String(b.runs);
   const spoken = b.wicket ? 'wicket' : b.extra === 'wide' ? 'wide' : b.extra === 'noball' ? 'no ball' : `${b.runs} run${b.runs === 1 ? '' : 's'}`;
-  return `<span class="ball-chip ${cls}${isNew ? ' ball-new' : ''}" role="listitem" aria-label="Over ${b.over}.${b.ballInOver}: ${spoken}" title="Over ${b.over}.${b.ballInOver}">${label}</span>`;
+  // v27: insights last10 carries no over/ballInOver — never speak
+  // "Over undefined.undefined" to screen readers; fall back to outcome.
+  const where = Number.isInteger(b.over) && Number.isInteger(b.ballInOver)
+    ? `Over ${b.over}.${b.ballInOver}` : null;
+  return `<span class="ball-chip ${cls}${isNew ? ' ball-new' : ''}" role="listitem" aria-label="${where ? `${where}: ` : ''}${spoken}" title="${where || spoken}">${label}</span>`;
 }
 /* ---------- v24 broadcast scorebug: this over + innings progress ----------
    Both read only ballHistory / scoreboard state the client already has;
