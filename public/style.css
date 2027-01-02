@@ -1069,3 +1069,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus
 html.reduced-motion *,html.reduced-motion *::before,html.reduced-motion *::after{
   animation:none!important;transition:none!important}
 html.reduced-motion{scroll-behavior:auto}
+
+/* v28 — stale-data honesty: freshness age uses tabular numbers so the
+   ticking age/clock never jitters the hero foot on a phone. */
+.freshness{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

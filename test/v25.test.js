@@ -90,9 +90,9 @@ test('v25 shell: crease context in Viewer, not a live region, ground intact', ()
 });
 
 test('v25 version + sw bump, contract exact, shell carries new id', async () => {
-  assert.match(require('../package.json').version, /^2[567]\.0\.0$/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v(25|26|27)/);
-  assert.match(pub('sw.js'), /krikbuzz-data-v(25|26|27)/);
+  assert.match(require('../package.json').version, /^2[5678]\.0\.0$/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(25|26|27|28)/);
+  assert.match(pub('sw.js'), /krikbuzz-data-v(25|26|27|28)/);
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
   assert.match(readme, /v25 at-the-crease glanceability/);
   const { createApp } = require('../src/app');

@@ -37,7 +37,7 @@ test('v20 forced-colors + focus CSS, SW bumped', () => {
   assert.match(css, /v20 — accessible live updates/);
   assert.match(css, /@media\(forced-colors:active\)/);
   assert.match(css, /input:focus-visible,select:focus-visible,textarea:focus-visible/);
-  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22|23|24|25|26|27)/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(19|20|21|22|23|24|25|26|27|28)/);
 });
 
 test('v20 contract exact: health + shell still served', async () => {

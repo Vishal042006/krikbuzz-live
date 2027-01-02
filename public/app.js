@@ -1,5 +1,10 @@
 'use strict';
-/* Krikbuzz Live v27 client: focus + live-region discipline
+/* Krikbuzz Live v28 client: stale-data honesty + request timeouts
+   (human age + clock time on freshness, cached scorecard carries its
+   saved-at stamp and is never dressed as live, every API call times
+   out instead of hanging on a flaky link, match/poll refreshes
+   coalesce in flight; frontend only, API contract unchanged).
+   v27 client: focus + live-region discipline
    (auto-refresh rebuilds of ticker/match cards restore keyboard focus
    to the same match instead of dropping it to <body>; equation and
    ground outcome are readable on demand, not live regions talking over
@@ -101,6 +106,21 @@ function setPaused(paused) {
   if (!paused) { refreshMatches(); refreshPoll(true); } // v27: parallel regions catch up on resume
   renderPauseBtn(); renderFreshness();
 }
+/* v28: a stale score must never read as live. Ages are human
+   (2m 05s, not 125s), the clock time of the last ball is shown, and
+   words — not colour alone — carry the stale/offline state. */
+function ageLabel(secs) {
+  const s = Math.max(0, Math.round(Number(secs) || 0));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}m`;
+}
+function freshnessText({ secs, online, clock, dataSaverOn }) {
+  const age = ageLabel(secs);
+  if (!online) return `Offline — last score is ${age} old (last ball ${clock}). Not live; reconnecting automatically…`;
+  if (secs > 20) return `Stale — no new ball for ${age} (last ball ${clock}); connection may be catching up…`;
+  return `Updated ${secs === 0 ? 'just now' : age + ' ago'} · last ball ${clock} · reconnect-safe replay by sequence number${dataSaverOn ? ' · Data saver on — lighter updates' : ''}`;
+}
 function renderFreshness() {
   const el = $('score-updated'); if (!el) return;
   if (updatesPaused) {
@@ -110,12 +130,9 @@ function renderFreshness() {
   }
   if (!lastUpdateAt) return;
   const secs = Math.max(0, Math.round((Date.now() - lastUpdateAt) / 1000));
-  const stale = secs > 20 || !navigator.onLine;
-  el.classList.toggle('stale', stale);
-  el.textContent = !navigator.onLine
-    ? `Offline — showing last score from ${secs}s ago. Reconnecting automatically…`
-    : stale ? `No new ball for ${secs}s — connection may be catching up…`
-    : `Updated ${secs === 0 ? 'just now' : secs + 's ago'} · reconnect-safe replay by sequence number${dataSaver ? ' · Data saver on — lighter updates' : ''}`;
+  el.classList.toggle('stale', secs > 20 || !navigator.onLine);
+  el.textContent = freshnessText({ secs, online: navigator.onLine,
+    clock: new Date(lastUpdateAt).toLocaleTimeString(), dataSaverOn: dataSaver });
 }
 setInterval(() => { if (!document.hidden) renderFreshness(); }, 1000);
 addEventListener('offline', () => { setConn('Offline — last scorecard shown', 'down'); renderFreshness(); });
@@ -130,12 +147,26 @@ document.addEventListener('visibilitychange', () => {
 });
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* v28: no request hangs forever on stadium/train networks. A timed-out
+   read fails fast so the last scorecard stays up and the next poll
+   retries, instead of stacking hung fetches behind a dead link. */
+const API_TIMEOUT_MS = 12000;
 async function api(path, opts = {}) {
-  const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opts.headers || {}) } });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-  return data;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
+  try {
+    const res = await fetch(path, { ...opts, signal: opts.signal || ctrl.signal,
+      headers: { 'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opts.headers || {}) } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+  } catch (err) {
+    if (err && err.name === 'AbortError' && !opts.signal) {
+      throw new Error('Connection timed out — showing the last scorecard; retrying automatically.');
+    }
+    throw err;
+  } finally { clearTimeout(timer); }
 }
 function setConn(text, cls) { $('conn-text').textContent = text; $('conn').className = cls || ''; }
 /* ---------- v19 view roles: login choice decides the mode ----------
@@ -343,10 +374,13 @@ function renderBrowser(animate = false) {
     b.addEventListener('click', () => openMatch(b.dataset.match)));
   if (browserEl) restoreMatchFocus(browserEl, focusedBefore); // v27
 }
+let matchesInFlight = false;
 async function refreshMatches() {
+  if (matchesInFlight) return; // v28: slow link must not stack duplicate lists
   // v27: Pause means pause — the match list/ticker beside the score
   // stops auto-updating too; resume refreshes it once (setPaused).
   if (updatesPaused && matchesLoaded) return;
+  matchesInFlight = true;
   try {
     const data = await api('/api/matches');
     allMatches = data.matches || [];
@@ -367,7 +401,7 @@ async function refreshMatches() {
     $('match-ticker')?.setAttribute('aria-busy', 'false');
     if (!matchesLoaded) $('match-browser').innerHTML = '<div class="browser-empty empty-state"><strong>Matches could not load</strong><span>The simulator below is still live — the list retries automatically.</span></div>';
     $('matches-status').textContent = 'Match list unreachable right now — the simulator below is still live.';
-  }
+  } finally { matchesInFlight = false; }
 }
 function renderHeroMeta() {
   if (!currentMatch) return;
@@ -474,7 +508,7 @@ document.querySelectorAll('.status-tab').forEach((b) => b.addEventListener('clic
 }));
 
 /* ---------- hero scoreboard + insights ---------- */
-function renderScore(sb) {
+function renderScore(sb, fromCache = false) {
   state = sb;
   if (!sb.lastSeq) { $('scoreboard').innerHTML = '<p class="muted">Match starting…</p>'; return; }
   $('scoreboard').innerHTML = `
@@ -488,9 +522,11 @@ function renderScore(sb) {
   countUp(sb.runs);
   $('mini-score').textContent = `${sb.battingTeam} ${sb.runs}/${sb.wickets}`;
   $('mini-meta').textContent = `${sb.overs} ov · RR ${sb.runRate}`;
-  lastUpdateAt = Date.now(); renderFreshness();
+  // v28: a cached render keeps its original saved-at stamp — re-saving
+  // it as "now" would make an old score look fresh on the next boot.
+  lastUpdateAt = fromCache ? (sb.savedAt || 0) : Date.now(); renderFreshness();
   document.title = `${sb.battingTeam} ${sb.runs}/${sb.wickets} (${sb.overs} ov) · Krikbuzz Live`;
-  try { localStorage.setItem('krikbuzz-scorecard', JSON.stringify(sb)); } catch {}
+  if (!fromCache) try { localStorage.setItem('krikbuzz-scorecard', JSON.stringify({ ...sb, savedAt: Date.now() })); } catch {}
   const nextOver = sb.ballsInOver === 0 ? sb.currentOver : sb.currentOver + 1;
   $('pred-target').textContent = `Predict runs in over ${nextOver + 1} (innings ${sb.innings}). 10 pts exact bucket, 3 adjacent. Locks when the over starts.`;
   $('pred-target').dataset.innings = sb.innings;
@@ -1320,7 +1356,16 @@ $('summary-refresh').addEventListener('click', refreshSummary);
 /* ---------- boot: offline scorecard first, then live ---------- */
 try {
   const cached = JSON.parse(localStorage.getItem('krikbuzz-scorecard') || 'null');
-  if (cached?.lastSeq) { renderScore(cached); $('score-updated').textContent = 'Showing last saved scorecard while connecting…'; }
+  if (cached?.lastSeq) {
+    renderScore(cached, true);
+    // v28: the cached card is labelled with its real age (or honestly
+    // unknown for pre-v28 caches) — never presented as the live score.
+    const el = $('score-updated'); el.classList.add('stale');
+    el.textContent = cached.savedAt
+      ? `Saved scorecard from ${ageLabel((Date.now() - cached.savedAt) / 1000)} ago (${new Date(cached.savedAt).toLocaleTimeString()}) — connecting for the live score…`
+      : 'Showing last saved scorecard (age unknown) while connecting…';
+    lastUpdateAt = cached.savedAt || 0;
+  }
 } catch {}
 renderAuth(); applyViewRole(!!user);
 renderNotifyBtn(); applyAnnouncePref(); renderPauseBtn();
@@ -1465,8 +1510,11 @@ function renderV8(data) {
   if ($('fow')) $('fow').textContent = fow.length
     ? fow.map(f => `${f.wicket}-${f.score} (${f.batter}, ${f.over} ov)`).join(' · ') : 'No wickets yet.';
 }
+let pollInFlight = false, pollPending = false;
 async function refreshPoll(fromUser = false) {
   if (updatesPaused && !fromUser) return; // v27: still while paused; own vote still counts
+  if (pollInFlight) { if (fromUser) pollPending = true; return; } // v28 coalesce; a vote still refreshes after
+  pollInFlight = true;
   try {
     const { poll } = await api(`/api/matches/${currentMatchId}/poll`);
     const pct = poll.total ? Math.round(poll.tally.teamA / poll.total * 100) : 50;
@@ -1474,7 +1522,10 @@ async function refreshPoll(fromUser = false) {
     $('poll-result').textContent = poll.total
       ? `${poll.teams[0]} ${pct}% · ${poll.teams[1]} ${100-pct}% · ${poll.total} fan vote${poll.total===1?'':'s'}`
       : 'No votes yet — be the first.';
-  } catch {}
+  } catch {} finally {
+    pollInFlight = false;
+    if (pollPending) { pollPending = false; refreshPoll(true); }
+  }
 }
 document.querySelectorAll('.poll-btn').forEach((b) => b.addEventListener('click', async () => {
   if (!token) { $('poll-result').textContent = 'Log in first (below) to vote in the fan poll.'; return; }

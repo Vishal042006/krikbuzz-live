@@ -3,7 +3,7 @@
     "express": "^4.19.2",
     "ws": "^8.17.1"
   },
-  "description": "Krikbuzz Live — real-time cricket match centre with AI (India AI Open Round 2)",
+  "description": "Krikbuzz Live \u2014 real-time cricket match centre with AI (India AI Open Round 2)",
   "engines": {
     "node": ">=18"
   },
@@ -15,5 +15,5 @@
     "test": "node --test test/*.test.js"
   },
   "type": "commonjs",
-  "version": "27.0.0"
+  "version": "28.0.0"
 }

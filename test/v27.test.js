@@ -66,11 +66,11 @@ test('v27 pause stills parallel auto-refresh; prefs followed live', () => {
 });
 
 test('v27 version + sw bump, contract exact, shell served', async () => {
-  assert.equal(require('../package.json').version, '27.0.0');
-  assert.match(pub('sw.js'), /krikbuzz-shell-v27/);
-  assert.match(pub('sw.js'), /krikbuzz-data-v27/);
+  assert.equal(require('../package.json').version, '28.0.0');
+  assert.match(pub('sw.js'), /krikbuzz-shell-v28/);
+  assert.match(pub('sw.js'), /krikbuzz-data-v28/);
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
-  assert.match(readme, /Version 27\.0\.0 — v27 focus \+ live-region discipline/);
+  assert.match(readme, /Version 28\.0\.0 — v28 stale-data honesty/);
   const { createApp } = require('../src/app');
   const ctx = createApp({ dataFile: null, heartbeatMs: 0 });
   await new Promise((r) => ctx.server.listen(0, r));

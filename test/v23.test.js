@@ -59,7 +59,7 @@ test('v23 client backoff + sw bump, contract exact', async () => {
   assert.match(js, /v23 client: realtime resilience/);
   assert.match(js, /Math\.min\(30000, 1000 \* 2 \*\* wsRetry\) \+ Math\.random\(\) \* 500/);
   assert.match(js, /wsRetry = 0; connect\(\);/); // instant retry when network returns
-  assert.match(pub('sw.js'), /krikbuzz-shell-v(23|24|25|26|27)/);
+  assert.match(pub('sw.js'), /krikbuzz-shell-v(23|24|25|26|27|28)/);
   const { createApp } = require('../src/app');
   const ctx = createApp({ dataFile: null, heartbeatMs: 0 });
   await new Promise((r) => ctx.server.listen(0, r));
